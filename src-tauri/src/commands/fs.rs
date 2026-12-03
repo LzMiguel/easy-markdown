@@ -1,0 +1,353 @@
+//! File-system commands. Every path is checked against services::scope first.
+//! Writes are atomic (temp file + rename), deletes go to the Windows Recycle Bin.
+
+use serde::Serialize;
+use std::fs::{self, File};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
+
+use super::config;
+use crate::services::{scope::Scope, watcher::Watcher};
+
+const MAX_FILE_BYTES: u64 = 20 * 1024 * 1024;
+const MAX_TREE_ENTRIES: usize = 5_000;
+const MAX_TREE_DEPTH: usize = 12;
+pub const MD_EXTENSIONS: [&str; 4] = ["md", "markdown", "mdown", "txt"];
+
+// ---------- helpers ----------
+
+fn err(action: &str, p: &Path, e: io::Error) -> String {
+    format!("Can't {action} \"{}\": {e}", p.display())
+}
+
+fn mtime_ms(p: &Path) -> io::Result<u64> {
+    let t = fs::metadata(p)?.modified()?;
+    Ok(t.duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0))
+}
+
+pub fn is_markdown(p: &Path) -> bool {
+    p.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| MD_EXTENSIONS.iter().any(|m| m.eq_ignore_ascii_case(e)))
+}
+
+/// Write to a temp file in the same folder, flush it to disk, then rename it over the target,
+/// so a crash or power loss leaves either the old file or the new one, never half of one.
+pub fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let dir = path.parent().ok_or_else(|| io::Error::other("no parent folder"))?;
+    let name = path.file_name().ok_or_else(|| io::Error::other("no file name"))?.to_string_lossy();
+    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let tmp = dir.join(format!(".{name}.{}-{nanos}.tmp", std::process::id()));
+    let result = (|| {
+        let mut f = File::create_new(&tmp)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        drop(f);
+        fs::rename(&tmp, path) // replaces an existing file on Windows (MoveFileEx REPLACE_EXISTING)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result
+}
+
+// ---------- tree ----------
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct FileNode {
+    pub name: String,
+    pub path: String,
+    pub is_dir: bool,
+    pub children: Vec<FileNode>,
+}
+
+fn list(dir: &Path, depth: usize, count: &mut usize) -> Result<Vec<FileNode>, String> {
+    let mut out = vec![];
+    let entries = fs::read_dir(dir).map_err(|e| err("read", dir, e))?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        // hidden files, our own temp files, and dependency folders are noise in a notes tree
+        if name.starts_with('.') || name == "node_modules" {
+            continue;
+        }
+        let Ok(ft) = entry.file_type() else { continue };
+        if ft.is_symlink() {
+            continue; // never follow links out of the opened folder
+        }
+        if ft.is_dir() || is_markdown(&path) {
+            *count += 1;
+            if *count > MAX_TREE_ENTRIES {
+                return Err(format!("This folder has more than {MAX_TREE_ENTRIES} notes and folders. Open a smaller folder."));
+            }
+            let children = if ft.is_dir() && depth < MAX_TREE_DEPTH { list(&path, depth + 1, count)? } else { vec![] };
+            out.push(FileNode { name, path: path.to_string_lossy().into_owned(), is_dir: ft.is_dir(), children });
+        }
+    }
+    out.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn read_directory_tree(scope: State<'_, Scope>, path: String) -> Result<Vec<FileNode>, String> {
+    let root = scope.check(&path)?;
+    tauri::async_runtime::spawn_blocking(move || list(&root, 0, &mut 0))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+// ---------- read / write ----------
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct FileContent {
+    pub path: String,
+    pub name: String,
+    /// Always "\n" line endings; `line_ending` says how to write it back.
+    pub content: String,
+    pub line_ending: LineEnding,
+    pub modified_ms: u64,
+    /// The file was not valid UTF-8; unreadable bytes became U+FFFD.
+    pub lossy: bool,
+}
+
+#[derive(Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum LineEnding {
+    Lf,
+    Crlf,
+}
+
+pub fn decode(bytes: &[u8]) -> (String, LineEnding, bool) {
+    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    let (text, lossy) = match std::str::from_utf8(bytes) {
+        Ok(s) => (s.to_owned(), false),
+        Err(_) => (String::from_utf8_lossy(bytes).into_owned(), true),
+    };
+    let ending = if text.contains("\r\n") { LineEnding::Crlf } else { LineEnding::Lf };
+    (text.replace("\r\n", "\n"), ending, lossy)
+}
+
+pub fn encode(content: &str, ending: LineEnding) -> Vec<u8> {
+    let lf = content.replace("\r\n", "\n");
+    match ending {
+        LineEnding::Lf => lf.into_bytes(),
+        LineEnding::Crlf => lf.replace('\n', "\r\n").into_bytes(),
+    }
+}
+
+fn read_file(p: &Path) -> Result<FileContent, String> {
+    let meta = fs::metadata(p).map_err(|e| err("open", p, e))?;
+    if meta.len() > MAX_FILE_BYTES {
+        return Err(format!("\"{}\" is larger than 20 MB.", p.display()));
+    }
+    let bytes = fs::read(p).map_err(|e| err("read", p, e))?;
+    let (content, line_ending, lossy) = decode(&bytes);
+    Ok(FileContent {
+        path: p.to_string_lossy().into_owned(),
+        name: p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+        content,
+        line_ending,
+        modified_ms: mtime_ms(p).map_err(|e| err("read", p, e))?,
+        lossy,
+    })
+}
+
+#[tauri::command]
+pub fn read_markdown_file(scope: State<'_, Scope>, path: String) -> Result<FileContent, String> {
+    read_file(&scope.check(&path)?)
+}
+
+/// Returns the new modification time, so the frontend can tell its own writes from outside edits.
+#[tauri::command]
+pub fn write_markdown_file(scope: State<'_, Scope>, path: String, content: String, line_ending: LineEnding) -> Result<u64, String> {
+    let p = scope.check(&path)?;
+    atomic_write(&p, &encode(&content, line_ending)).map_err(|e| err("save", &p, e))?;
+    mtime_ms(&p).map_err(|e| err("save", &p, e))
+}
+
+/// None when the file is gone.
+#[tauri::command]
+pub fn file_modified(scope: State<'_, Scope>, path: String) -> Option<u64> {
+    scope.check(&path).ok().and_then(|p| mtime_ms(&p).ok())
+}
+
+// ---------- create / rename / delete ----------
+
+#[tauri::command]
+pub fn create_file(scope: State<'_, Scope>, dir: String, name: String) -> Result<String, String> {
+    let p = scope.check_new(&dir, &name)?;
+    File::create_new(&p).map_err(|e| match e.kind() {
+        io::ErrorKind::AlreadyExists => format!("\"{name}\" already exists here."),
+        _ => err("create", &p, e),
+    })?;
+    Ok(p.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn create_folder(scope: State<'_, Scope>, dir: String, name: String) -> Result<String, String> {
+    let p = scope.check_new(&dir, &name)?;
+    fs::create_dir(&p).map_err(|e| match e.kind() {
+        io::ErrorKind::AlreadyExists => format!("\"{name}\" already exists here."),
+        _ => err("create", &p, e),
+    })?;
+    Ok(p.to_string_lossy().into_owned())
+}
+
+/// Renames in place: the new name stays in the same folder.
+#[tauri::command]
+pub fn rename_path(scope: State<'_, Scope>, path: String, new_name: String) -> Result<String, String> {
+    let old = scope.check(&path)?;
+    crate::services::scope::validate_name(&new_name)?;
+    let dir = old.parent().ok_or("Can't rename a drive.")?;
+    let new = dir.join(&new_name);
+    // a case-only rename (notes.md -> Notes.md) is the same file on Windows, so allow it
+    let same_file = new.to_string_lossy().eq_ignore_ascii_case(&old.to_string_lossy());
+    if new.exists() && !same_file {
+        return Err(format!("\"{new_name}\" already exists here."));
+    }
+    fs::rename(&old, &new).map_err(|e| err("rename", &old, e))?;
+    if new.is_file() {
+        scope.allow_file(&new)?; // a renamed single file stays open
+    }
+    Ok(new.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn delete_to_trash(scope: State<'_, Scope>, path: String) -> Result<(), String> {
+    let p = scope.check(&path)?;
+    trash::delete(&p).map_err(|e| format!("Can't move \"{}\" to the Recycle Bin: {e}", p.display()))
+}
+
+// ---------- opening: dialogs, recents, drops ----------
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Opened {
+    pub path: String,
+    pub is_dir: bool,
+}
+
+/// Start watching and remember it. `p` must already be in scope.
+pub fn activate(app: &AppHandle, watcher: &Watcher, p: &Path) -> Result<Opened, String> {
+    let is_dir = p.is_dir();
+    let (target, recursive) = if is_dir { (p, true) } else { (p.parent().unwrap_or(p), false) };
+    if let Err(e) = watcher.watch(app, target, recursive) {
+        log::warn!("{e}"); // the editor still works without live reload
+    }
+    config::add_recent(app, p, is_dir);
+    Ok(Opened { path: p.to_string_lossy().into_owned(), is_dir })
+}
+
+fn open_path(app: &AppHandle, scope: &Scope, watcher: &Watcher, p: PathBuf) -> Result<Opened, String> {
+    let c = if p.is_dir() { scope.allow_root(&p)? } else { scope.allow_file(&p)? };
+    activate(app, watcher, &c)
+}
+
+#[tauri::command]
+pub async fn pick_folder(app: AppHandle, scope: State<'_, Scope>, watcher: State<'_, Watcher>) -> Result<Option<Opened>, String> {
+    let Some(fp) = app.dialog().file().set_title("Open folder").blocking_pick_folder() else { return Ok(None) };
+    let p = fp.into_path().map_err(|e| e.to_string())?;
+    open_path(&app, &scope, &watcher, p).map(Some)
+}
+
+#[tauri::command]
+pub async fn pick_file(app: AppHandle, scope: State<'_, Scope>, watcher: State<'_, Watcher>) -> Result<Option<Opened>, String> {
+    let Some(fp) = app
+        .dialog()
+        .file()
+        .set_title("Open file")
+        .add_filter("Markdown", &MD_EXTENSIONS)
+        .blocking_pick_file()
+    else {
+        return Ok(None);
+    };
+    let p = fp.into_path().map_err(|e| e.to_string())?;
+    open_path(&app, &scope, &watcher, p).map(Some)
+}
+
+/// Save As for an untitled document: the chosen path becomes an allowed file (created empty).
+#[tauri::command]
+pub async fn pick_save_path(app: AppHandle, scope: State<'_, Scope>, suggested_name: String) -> Result<Option<String>, String> {
+    let Some(fp) = app
+        .dialog()
+        .file()
+        .set_title("Save as")
+        .set_file_name(&suggested_name)
+        .add_filter("Markdown", &["md"])
+        .blocking_save_file()
+    else {
+        return Ok(None);
+    };
+    let p = fp.into_path().map_err(|e| e.to_string())?;
+    if !p.exists() {
+        File::create(&p).map_err(|e| err("create", &p, e))?;
+    }
+    let c = scope.allow_file(&p)?;
+    Ok(Some(c.to_string_lossy().into_owned()))
+}
+
+#[tauri::command]
+pub fn open_recent(app: AppHandle, scope: State<'_, Scope>, watcher: State<'_, Watcher>, path: String) -> Result<Opened, String> {
+    // only what the user opened before; anything else must go through a dialog
+    let r = config::is_recent(&app, &path).ok_or("That is not in your recent list.")?;
+    let p = PathBuf::from(&r.path);
+    if !p.exists() {
+        return Err(format!("\"{}\" no longer exists.", r.path));
+    }
+    open_path(&app, &scope, &watcher, p)
+}
+
+/// For paths the user dropped on the window (already put in scope by the drop handler).
+#[tauri::command]
+pub fn activate_path(app: AppHandle, scope: State<'_, Scope>, watcher: State<'_, Watcher>, path: String) -> Result<Opened, String> {
+    let p = scope.check(&path)?;
+    activate(&app, &watcher, &p)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn atomic_write_replaces_and_leaves_no_temp_file() {
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("a.md");
+        fs::write(&f, "old").unwrap();
+        atomic_write(&f, b"new content").unwrap();
+        assert_eq!(fs::read_to_string(&f).unwrap(), "new content");
+        let names: Vec<_> = fs::read_dir(d.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(names, vec![std::ffi::OsString::from("a.md")]);
+    }
+
+    #[test]
+    fn line_endings_bom_and_bad_utf8() {
+        let (t, e, lossy) = decode(b"\xEF\xBB\xBFa\r\nb\r\n");
+        assert_eq!((t.as_str(), e, lossy), ("a\nb\n", LineEnding::Crlf, false));
+        assert_eq!(encode("a\nb\n", LineEnding::Crlf), b"a\r\nb\r\n");
+        assert_eq!(encode("a\nb", LineEnding::Lf), b"a\nb");
+        let (t, _, lossy) = decode(b"Caf\xe9");
+        assert!(lossy && t.contains('\u{FFFD}'));
+    }
+
+    #[test]
+    fn tree_lists_markdown_and_folders_sorted_and_skips_noise() {
+        let d = tempfile::tempdir().unwrap();
+        let r = d.path();
+        fs::create_dir_all(r.join("zeta")).unwrap();
+        fs::create_dir_all(r.join("Alpha")).unwrap();
+        fs::create_dir_all(r.join(".git")).unwrap();
+        fs::create_dir_all(r.join("node_modules")).unwrap();
+        for f in ["b.md", "A.markdown", "photo.png", ".hidden.md", "zeta/inner.md"] {
+            fs::write(r.join(f), "x").unwrap();
+        }
+        let tree = list(r, 0, &mut 0).unwrap();
+        let names: Vec<_> = tree.iter().map(|n| n.name.as_str()).collect();
+        assert_eq!(names, ["Alpha", "zeta", "A.markdown", "b.md"]);
+        assert_eq!(tree[1].children[0].name, "inner.md");
+    }
+}

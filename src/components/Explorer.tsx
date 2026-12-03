@@ -1,0 +1,168 @@
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { ChevronDown, ChevronRight, FilePlus, FileText, Folder, FolderOpen, FolderPlus, Pencil, Trash2, X } from 'lucide-react';
+import { basename, samePath, type FileNode } from '../services/fs';
+import { IconButton } from './ui';
+
+type Row = { node: FileNode; level: number; empty?: boolean };
+
+function visibleRows(tree: FileNode[], expanded: Set<string>): Row[] {
+  const rows: Row[] = [];
+  const walk = (nodes: FileNode[], level: number) => {
+    for (const n of nodes) {
+      rows.push({ node: n, level });
+      if (n.isDir && expanded.has(n.path)) {
+        if (n.children.length) walk(n.children, level + 1);
+        else rows.push({ node: { ...n, path: `${n.path}\u0000empty` }, level: level + 1, empty: true });
+      }
+    }
+  };
+  walk(tree, 1);
+  return rows;
+}
+
+export function findParent(tree: FileNode[], path: string, parent: string | null = null): string | null | undefined {
+  for (const n of tree) {
+    if (samePath(n.path, path)) return parent;
+    if (n.isDir) {
+      const found = findParent(n.children, path, n.path);
+      if (found !== undefined) return found;
+    }
+  }
+  return undefined;
+}
+
+export function Explorer(props: {
+  root: string | null;
+  tree: FileNode[];
+  currentPath: string | null;
+  selectedPath: string | null;
+  renamingPath: string | null;
+  expanded: Set<string>;
+  onSelect: (path: string) => void;
+  onOpen: (path: string) => void;
+  onToggle: (path: string) => void;
+  onCreate: (kind: 'file' | 'folder') => void;
+  onRenameStart: (path: string | null) => void;
+  onRename: (path: string, name: string) => void;
+  onTrash: (path: string) => void;
+  onOpenFolder: () => void;
+  onClose: () => void;
+}) {
+  const rows = useMemo(() => visibleRows(props.tree, props.expanded), [props.tree, props.expanded]);
+  const real = rows.filter((r) => !r.empty);
+  const [focusPath, setFocusPath] = useState<string | null>(null);
+  const tabPath = real.some((r) => r.node.path === focusPath) ? focusPath : (props.selectedPath ?? real[0]?.node.path);
+  const target = props.selectedPath ?? props.currentPath;
+
+  const activate = (n: FileNode) => {
+    props.onSelect(n.path);
+    if (n.isDir) props.onToggle(n.path);
+    else props.onOpen(n.path);
+  };
+
+  const onKey = (e: KeyboardEvent<HTMLUListElement>) => {
+    if (props.renamingPath) return;
+    const i = real.findIndex((r) => r.node.path === tabPath);
+    const cur = real[i]?.node;
+    const focus = (path?: string | null) => {
+      if (!path) return;
+      setFocusPath(path);
+      props.onSelect(path);
+      document.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`)?.focus();
+    };
+    const keys: Record<string, () => void> = {
+      ArrowDown: () => focus(real[i + 1]?.node.path),
+      ArrowUp: () => focus(real[i - 1]?.node.path),
+      Home: () => focus(real[0]?.node.path),
+      End: () => focus(real[real.length - 1]?.node.path),
+      ArrowRight: () => { if (cur?.isDir && !props.expanded.has(cur.path)) props.onToggle(cur.path); },
+      ArrowLeft: () => {
+        if (cur?.isDir && props.expanded.has(cur.path)) props.onToggle(cur.path);
+        else if (cur) focus(findParent(props.tree, cur.path));
+      },
+      Enter: () => { if (cur) activate(cur); },
+      F2: () => { if (cur) props.onRenameStart(cur.path); },
+      Delete: () => { if (cur) props.onTrash(cur.path); },
+    };
+    if (keys[e.key]) { e.preventDefault(); keys[e.key](); }
+  };
+
+  return (
+    <aside className="slide explorer" aria-label="Files">
+      <div className="slide-hd">
+        <IconButton variant="panel" icon={FilePlus} label="New file" disabled={!props.root} onClick={() => props.onCreate('file')} />
+        <IconButton variant="panel" icon={FolderPlus} label="New folder" disabled={!props.root} onClick={() => props.onCreate('folder')} />
+        <IconButton variant="panel" icon={Trash2} label="Move to Recycle Bin" disabled={!props.root || !target} onClick={() => target && props.onTrash(target)} />
+        <IconButton variant="panel" icon={Pencil} label="Rename" disabled={!props.root || !target} onClick={() => target && props.onRenameStart(target)} />
+        <IconButton variant="panel" icon={X} label="Close files" className="close" onClick={props.onClose} />
+      </div>
+      {!props.root ? (
+        <div className="empty-note">
+          <p>No folder open.</p>
+          <button type="button" className="btn secondary" onClick={props.onOpenFolder}><FolderOpen size={16} aria-hidden /> Open folder</button>
+        </div>
+      ) : (
+        <>
+          <div className="ws-name" title={props.root}>{basename(props.root) || props.root}</div>
+          {rows.length === 0 && <p className="empty-note">This folder has no Markdown files yet.</p>}
+          <ul role="tree" aria-label="Files" className="tree" onKeyDown={onKey}>
+            {rows.map(({ node: n, level, empty }) => {
+              const pad = { paddingLeft: `calc(var(--space-2) + ${level - 1} * var(--space-4))` };
+              if (empty) return <li key={n.path} className="ti empty" role="none" style={pad}>Empty</li>;
+              const open = props.expanded.has(n.path);
+              const Chevron = open ? ChevronDown : ChevronRight;
+              const Icon = n.isDir ? (open ? FolderOpen : Folder) : FileText;
+              const isCurrent = !!props.currentPath && samePath(n.path, props.currentPath);
+              return (
+                <li
+                  key={n.path}
+                  data-path={n.path}
+                  role="treeitem"
+                  aria-level={level}
+                  aria-selected={!!props.selectedPath && samePath(n.path, props.selectedPath)}
+                  aria-expanded={n.isDir ? open : undefined}
+                  aria-current={isCurrent ? 'page' : undefined}
+                  tabIndex={n.path === tabPath ? 0 : -1}
+                  className={`ti${isCurrent ? ' open' : ''}`}
+                  style={pad}
+                  onClick={() => { setFocusPath(n.path); if (props.renamingPath !== n.path) activate(n); }}
+                  onFocus={() => setFocusPath(n.path)}
+                >
+                  {n.isDir ? <Chevron size={16} aria-hidden /> : <span className="chev-gap" />}
+                  <Icon size={16} aria-hidden />
+                  {props.renamingPath === n.path ? (
+                    <RenameInput name={n.name} isFile={!n.isDir} onDone={(name) => { if (name !== null) props.onRename(n.path, name); props.onRenameStart(null); }} />
+                  ) : (
+                    <span className="ti-name" title={n.path}>{n.name}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </aside>
+  );
+}
+
+function RenameInput({ name, isFile, onDone }: { name: string; isFile: boolean; onDone: (name: string | null) => void }) {
+  const done = useRef(false);
+  const finish = (v: string | null) => { if (!done.current) { done.current = true; onDone(v); } };
+  return (
+    <input
+      className="input"
+      aria-label="New name"
+      defaultValue={name}
+      autoFocus
+      // select the name without the extension, like Explorer does
+      onFocus={(e) => { const dot = name.lastIndexOf('.'); e.currentTarget.setSelectionRange(0, isFile && dot > 0 ? dot : name.length); }}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') finish(e.currentTarget.value);
+        if (e.key === 'Escape') finish(null);
+      }}
+      onBlur={(e) => finish(e.currentTarget.value)}
+    />
+  );
+}
