@@ -62,7 +62,9 @@ export function Explorer(props: {
 
   const onKey = (e: KeyboardEvent<HTMLUListElement>) => {
     if (props.renamingPath) return;
-    const i = real.findIndex((r) => r.node.path === tabPath);
+    // the key goes to the item that has focus, even before its onFocus re-render lands
+    const focused = (e.target as HTMLElement).closest<HTMLElement>('[role="treeitem"]')?.dataset.path;
+    const i = real.findIndex((r) => r.node.path === (focused ?? tabPath));
     const cur = real[i]?.node;
     const focus = (path?: string | null) => {
       if (!path) return;

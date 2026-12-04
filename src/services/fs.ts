@@ -37,7 +37,9 @@ export const pickFile = () => invoke<Opened | null>('pick_file');
 export const pickSavePath = (suggestedName: string) => invoke<string | null>('pick_save_path', { suggestedName });
 export const openRecent = (path: string) => invoke<Opened>('open_recent', { path });
 export const activatePath = (path: string) => invoke<Opened>('activate_path', { path });
-export const recentList = () => invoke<Recent[]>('recent_list');
+/** %USERPROFILE%\Easy Markdown, created on first run; `welcome` is set only then. */
+export const defaultWorkspace = () => invoke<{ root: string; welcome: string | null }>('default_workspace');
+export const recentList =() => invoke<Recent[]>('recent_list');
 /** URL the preview can load a local file from (asset protocol; the backend allows only opened folders). */
 export const fileUrl = (path: string) => convertFileSrc(path);
 

@@ -316,6 +316,42 @@ pub fn open_recent(app: AppHandle, scope: State<'_, Scope>, watcher: State<'_, W
     open_path(&app, &scope, &watcher, p)
 }
 
+const WELCOME: [(&str, &str); 2] = [
+    ("Bem-vindo.md", include_str!("../../welcome/Bem-vindo.md")),
+    ("Como usar.md", include_str!("../../welcome/Como usar.md")),
+];
+
+/// Creates `dir` with the welcome notes, only the first time: notes the user deletes stay deleted.
+/// Returns the note to show when the folder was just created.
+fn seed_default(dir: &Path) -> io::Result<Option<PathBuf>> {
+    if dir.exists() {
+        return Ok(None);
+    }
+    fs::create_dir_all(dir)?;
+    for (name, text) in WELCOME {
+        atomic_write(&dir.join(name), text.as_bytes())?;
+    }
+    Ok(Some(dir.join(WELCOME[0].0)))
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct DefaultWorkspace {
+    pub root: String,
+    /// Set on first run only.
+    pub welcome: Option<String>,
+}
+
+/// %USERPROFILE%\Easy Markdown, opened at startup.
+#[tauri::command(async)]
+pub fn default_workspace(app: AppHandle, scope: State<'_, Scope>, watcher: State<'_, Watcher>) -> Result<DefaultWorkspace, String> {
+    let dir = app.path().home_dir().map_err(|e| e.to_string())?.join("Easy Markdown");
+    let welcome = seed_default(&dir).map_err(|e| err("criar", &dir, e))?;
+    let root = open_path(&app, &scope, &watcher, dir)?.path;
+    let welcome = welcome.and_then(|w| w.file_name().map(|n| format!("{root}\\{}", n.to_string_lossy())));
+    Ok(DefaultWorkspace { root, welcome })
+}
+
 /// For paths the user dropped on the window (already put in scope by the drop handler).
 #[tauri::command]
 pub fn activate_path(app: AppHandle, scope: State<'_, Scope>, watcher: State<'_, Watcher>, path: String) -> Result<Opened, String> {
@@ -403,6 +439,17 @@ mod tests {
         let f = single.allow_file(Path::new(&moved)).unwrap();
         let back = rename(&single, f.to_str().unwrap(), "b.md").unwrap();
         assert!(single.check(&back).is_ok());
+    }
+
+    #[test]
+    fn default_folder_is_seeded_once() {
+        let d = tempfile::tempdir().unwrap();
+        let dir = d.path().join("Easy Markdown");
+        assert_eq!(seed_default(&dir).unwrap(), Some(dir.join("Bem-vindo.md")));
+        assert!(dir.join("Como usar.md").is_file());
+        fs::remove_file(dir.join("Bem-vindo.md")).unwrap();
+        assert_eq!(seed_default(&dir).unwrap(), None);
+        assert!(!dir.join("Bem-vindo.md").exists());
     }
 
     #[test]

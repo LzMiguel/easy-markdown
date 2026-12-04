@@ -110,6 +110,7 @@ export function installFakeTauri() {
     },
     open_recent: ({ path }) => opened(path),
     activate_path: ({ path }) => opened(path),
+    default_workspace: () => fail('fake-tauri: sem pasta padrão'), // tests start on the start screen
     recent_list: () => st.recents.filter((r) => exists(r.path)),
     export_document: (args) => { const a = dialog(); if (a) st.exports.push({ ...args, output: a }); return a; },
     'plugin:event|listen': ({ event, handler }) => {

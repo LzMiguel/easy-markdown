@@ -48,11 +48,15 @@ export type ConfirmState = {
 
 export function ConfirmDialog({ state, onClose }: { state: ConfirmState; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (state && !d.open) d.showModal();
-    if (!state && d.open) d.close();
+    if (!state) { if (d.open) d.close(); return; }
+    if (!d.open) d.showModal();
+    // after showModal, which would otherwise focus the first button; also when a new question replaces one on screen
+    (state.danger ? cancelRef : confirmRef).current?.focus();
   }, [state]);
   return (
     // no onClose here: the native close event arrives late and could clear a question asked in the meantime
@@ -63,14 +67,14 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmState; onClose
           <p>{state.body}</p>
           <div className="acts">
             {/* destructive: start on Cancel */}
-            <button type="button" className="btn secondary" autoFocus={state.danger} onClick={() => { state.onCancel?.(); onClose(); }}>Cancelar</button>
+            <button ref={cancelRef} type="button" className="btn secondary" onClick={() => { state.onCancel?.(); onClose(); }}>Cancelar</button>
             {state.alt && (
               <button type="button" className="btn secondary" onClick={() => { state.alt!.run(); onClose(); }}>{state.alt.label}</button>
             )}
             <button
               type="button"
+              ref={confirmRef}
               className={`btn ${state.danger ? 'danger' : 'primary'}`}
-              autoFocus={!state.danger}
               onClick={() => { state.onConfirm(); onClose(); }}
             >
               {state.confirm}

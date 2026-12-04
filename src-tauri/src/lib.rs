@@ -52,6 +52,7 @@ pub fn run() {
             fs::pick_save_path,
             fs::open_recent,
             fs::activate_path,
+            fs::default_workspace,
             config::recent_list,
             export::export_document,
         ])

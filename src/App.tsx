@@ -266,13 +266,27 @@ export default function App() {
   const newFile = async () => {
     if (!(await ensureSaved())) return;
     load({ path: null, name: 'Sem título.md', saved: '', lineEnding: 'lf', mtime: null, lossy: false }, '');
-    setTimeout(() => viewRef.current?.focus(), 0);
+    focusOnLoad.current = true;
   };
+  // after the render that mounts the editor: a setTimeout could run before it and find no editor yet
+  const focusOnLoad = useRef(false);
+  useEffect(() => {
+    if (!focusOnLoad.current) return;
+    focusOnLoad.current = false;
+    viewRef.current?.focus();
+  }, [loadKey]);
 
   // ---------- boot + backend events ----------
   useEffect(() => {
     if (!isTauri()) return;
     void refreshRecents();
+    void (async () => {
+      // the default folder is a convenience: without it the start screen still opens folders and files
+      const d = await fsApi.defaultWorkspace().catch(() => null);
+      if (!d || wsRef.current || docRef.current) return; // the user already opened something
+      await openWorkspace(d.root);
+      if (d.welcome) await openFile(d.welcome);
+    })();
     const unsubs = [
       onFsChanged((paths) => {
         const d = docRef.current;
