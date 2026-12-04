@@ -1,12 +1,19 @@
-import MarkdownIt from 'markdown-it';
-import taskLists from 'markdown-it-task-lists';
-import DOMPurify from 'dompurify';
+import { unified } from 'unified';
+import remarkParse from 'remark-parse';
+import remarkGfm from 'remark-gfm';
+import remarkRehype from 'remark-rehype';
+import rehypeRaw from 'rehype-raw';
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
+import rehypeStringify from 'rehype-stringify';
+import { toString } from 'mdast-util-to-string';
+import type { Root as MdRoot, RootContent as MdNode } from 'mdast';
+import type { Root as HRoot, RootContent as HNode, Element } from 'hast';
 import { fileUrl } from './services/fs';
 
-// GFM-ish: raw HTML allowed (GFM does), so every render goes through DOMPurify
-const md = new MarkdownIt({ html: true, linkify: true }).use(taskLists);
+const parser = unified().use(remarkParse).use(remarkGfm);
 
 let imgBase: string | null = null; // folder of the open file: relative images resolve there
+let blockLine = 0; // first source line (0-based) of the block being rendered
 
 /** A relative or Windows-absolute image path as a loadable URL; null leaves the src as written. */
 function localImage(src: string): string | null {
@@ -18,58 +25,80 @@ function localImage(src: string): string | null {
   return fileUrl(`${imgBase}\\${path.replace(/\//g, '\\')}`);
 }
 
-let hooked = false;
-function purifier() {
-  if (!hooked) {
-    // Links in the preview must not navigate the app away (and lose focus/state)
-    DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-      if (node.tagName === 'A' && node.getAttribute('href')) {
-        node.setAttribute('target', '_blank');
-        node.setAttribute('rel', 'noopener noreferrer');
-      }
-    });
-    // before the URL check, which would drop "C:/x.png"; the asset URL that replaces it passes that check
-    DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {
-      if (node.tagName !== 'IMG' || data.attrName !== 'src') return;
-      const url = localImage(data.attrValue);
-      if (url) data.attrValue = url;
-    });
-    hooked = true;
-  }
-  return DOMPurify;
+function eachElement(node: HRoot | HNode, fn: (el: Element) => void) {
+  if (node.type === 'element') fn(node);
+  if ('children' in node) for (const c of node.children) eachElement(c, fn);
 }
+
+// Elements scroll sync can anchor to: the block-level ones, as markdown-it tagged them
+const TAGGED = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'pre', 'table', 'tr', 'hr']);
+
+/** Source line of each block-level element, relative to its block (data-rel). Runs before rehype-raw re-parses. */
+const tagLines = () => (tree: HRoot) => eachElement(tree, (el) => {
+  const l = el.position?.start.line;
+  if (l !== undefined && TAGGED.has(el.tagName)) el.properties.dataRel = String(l - 1 - blockLine);
+});
+
+// before sanitizing, which would drop "C:/x.png"; the asset URL that replaces it passes the protocol check
+const localImages = () => (tree: HRoot) => eachElement(tree, (el) => {
+  const src = el.properties.src;
+  if (el.tagName !== 'img' || typeof src !== 'string') return;
+  const url = localImage(src);
+  if (url) el.properties.src = url;
+});
+
+// Links in the preview must not navigate the app away (and lose focus/state)
+const externalLinks = () => (tree: HRoot) => eachElement(tree, (el) => {
+  if (el.tagName === 'a' && el.properties.href) {
+    el.properties.target = '_blank';
+    el.properties.rel = ['noopener', 'noreferrer'];
+  }
+});
+
+// GFM allows raw HTML, so every block goes through rehype-sanitize (GitHub's schema, plus our line tags)
+const schema = { ...defaultSchema, attributes: { ...defaultSchema.attributes, '*': [...(defaultSchema.attributes?.['*'] ?? []), 'dataRel'] } };
+
+const toHtml = unified()
+  .use(remarkRehype, { allowDangerousHtml: true })
+  .use(tagLines)
+  .use(rehypeRaw)
+  .use(localImages)
+  .use(rehypeSanitize, schema)
+  .use(externalLinks)
+  .use(rehypeStringify);
+
+const source = (text: string, n: MdNode) => text.slice(n.position?.start.offset ?? 0, n.position?.end.offset ?? 0);
 
 export type Block = { line: number; html: string };
 
-let cache = new Map<string, string>(); // rendered block -> sanitized block, for the current document only
+let cache = new Map<string, string>(); // block source -> sanitized HTML, for the current document only
 
 /**
  * The document as top-level blocks, each rendered and sanitized on its own. Inner source lines are relative
- * to the block (data-rel), so an edit elsewhere leaves a block's HTML unchanged and its sanitized copy is
+ * to the block (data-rel), so an edit elsewhere leaves a block's HTML unchanged and its cached copy is
  * reused: sanitizing a whole 50 000-word document on every pause in typing took 150-370 ms.
  */
 export function renderBlocks(text: string, baseDir: string | null = null): Block[] {
   if (baseDir !== imgBase) { imgBase = baseDir; cache = new Map(); } // cached blocks hold image URLs for the old folder
-  const env = {};
-  const tokens = md.parse(text, env);
+  const tree = parser.parse(text);
+  // [x]: url definitions go along with every block, so references resolve; they render nothing themselves
+  const defs = tree.children.filter((n) => n.type === 'definition');
+  const defsKey = defs.map((n) => source(text, n)).join('\n');
   const next = new Map<string, string>();
   const out: Block[] = [];
-  let start = 0;
-  tokens.forEach((t, i) => {
-    if (t.level === 0 && t.nesting >= 0) start = i;
-    if (t.level !== 0 || t.nesting > 0) return; // not the end of a top-level block yet
-    const slice = tokens.slice(start, i + 1);
-    const line = slice[0].map?.[0] ?? 0;
-    for (const s of slice) {
-      if (s.map && (s.nesting === 1 || s.type === 'fence' || s.type === 'code_block' || s.type === 'hr')) {
-        s.attrSet('data-rel', String(s.map[0] - line));
-      }
+  for (const node of tree.children) {
+    if (node.type === 'definition') continue;
+    const line = (node.position?.start.line ?? 1) - 1;
+    const key = `${source(text, node)}\0${defsKey}`;
+    let html = next.get(key) ?? cache.get(key);
+    if (html === undefined) {
+      blockLine = line;
+      const root: MdRoot = { type: 'root', children: [node, ...defs] };
+      html = toHtml.stringify(toHtml.runSync(root));
     }
-    const raw = md.renderer.render(slice, md.options, env);
-    const html = next.get(raw) ?? cache.get(raw) ?? purifier().sanitize(raw, { ADD_ATTR: ['target'] });
-    next.set(raw, html);
+    next.set(key, html);
     out.push({ line, html });
-  });
+  }
   cache = next;
   return out;
 }
@@ -77,13 +106,14 @@ export function renderBlocks(text: string, baseDir: string | null = null): Block
 export type Heading = { level: number; text: string; line: number };
 
 export function headings(text: string): Heading[] {
-  const tokens = md.parse(text, {});
   const out: Heading[] = [];
-  tokens.forEach((t, i) => {
-    if (t.type === 'heading_open' && t.map) {
-      out.push({ level: Number(t.tag.slice(1)), text: tokens[i + 1]?.content ?? '', line: t.map[0] });
+  const walk = (nodes: MdNode[]) => {
+    for (const n of nodes) {
+      if (n.type === 'heading') out.push({ level: n.depth, text: toString(n), line: (n.position?.start.line ?? 1) - 1 });
+      else if ('children' in n) walk(n.children);
     }
-  });
+  };
+  walk(parser.parse(text).children);
   return out;
 }
 

@@ -30,8 +30,12 @@ describe('markdown', () => {
     expect(after.slice(2)).toEqual([{ line: 4, html: before[0].html }, { line: 6, html: before[1].html }]);
     expect(before[1].html).toContain('data-rel="1"'); // the second item, relative to its list
   });
+  it('resolves reference links defined in another block', () => {
+    expect(html('[x][ref]\n\n[ref]: https://example.com')).toContain('href="https://example.com"');
+  });
   it('lists headings with their lines, and counts words', () => {
     expect(headings('# A\ntext\n## B')).toEqual([{ level: 1, text: 'A', line: 0 }, { level: 2, text: 'B', line: 2 }]);
+    expect(headings('> ## **Q**')).toEqual([{ level: 2, text: 'Q', line: 0 }]); // inside a quote, without the markup
     expect(stats('two words\nline')).toEqual({ words: 3, lines: 2, chars: 14 });
     expect(stats('')).toEqual({ words: 0, lines: 0, chars: 0 });
   });

@@ -33,7 +33,7 @@ Algumas escolhas que fazem diferença no uso real:
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Queda de energia no meio de um save corrompe a nota                 | **Escrita atômica:** grava num arquivo temporário na mesma pasta, faz `fsync` e renomeia por cima. Fica o arquivo antigo ou o novo, nunca metade.                                                              |
 | Um script injetado no preview poderia ler qualquer arquivo do disco | **Escopo de caminhos no Rust:** cada comando confere o caminho contra as pastas que o usuário abriu por um diálogo nativo, recentes ou arrastar, mais a pasta padrão. O webview não recebe permissão de `fs`, `shell` nem `dialog`. |
-| HTML do usuário no preview (XSS)                                    | Todo HTML renderizado passa pelo **DOMPurify**, com uma **CSP** restrita no Tauri.                                                                                                                             |
+| HTML do usuário no preview (XSS)                                    | Todo HTML renderizado passa pelo **rehype-sanitize**, com uma **CSP** restrita no Tauri.                                                                                                                             |
 | Digitar em documentos enormes trava o preview                       | **Renderização por blocos:** cada bloco é sanitizado uma vez e guardado em cache; só os blocos alterados são trocados no DOM.                                                                                  |
 | O save sobrescreve uma edição feita em outro programa               | **Detecção de conflito:** o app compara a data de modificação antes de gravar e reage aos eventos de um file watcher.                                                                                          |
 | Arquivo antigo em Latin-1 perde os acentos ao salvar                | Arquivos que não são UTF-8 abrem com aviso e **nunca são salvos automaticamente**, só com Ctrl+S. CRLF e BOM são preservados.                                                                                  |
@@ -46,7 +46,7 @@ Algumas escolhas que fazem diferença no uso real:
 | Desktop    | Tauri 2, Rust 2024, WebView2                                    |
 | Interface  | React 19, TypeScript (strict, zero `any`), Vite                 |
 | Editor     | CodeMirror 6 com `lang-markdown`                                |
-| Preview    | markdown-it + DOMPurify                                         |
+| Preview    | unified (remark + rehype) + rehype-sanitize                     |
 | Exportação | Pandoc e Typst como sidecars                                    |
 | Rust       | `notify` (watcher), `trash`, `dunce`, `tokio`, `serde`          |
 | Visual     | CSS variables com `light-dark()`, ícones Tabler, JetBrains Mono |
@@ -151,7 +151,7 @@ src-tauri/welcome/    notas de boas-vindas copiadas para a pasta padrão no prim
 ## Roadmap
 
 - [x] **Fase 1:** editor, preview, sistema de arquivos nativo, exportação, temas claro e escuro
-- [ ] **Fase 1.5 (atual):** KaTeX e Mermaid no preview, notas de rodapé e realce de código, pipeline unified/rehype, Tailwind v4, sumário na barra lateral, instalador assinado
+- [ ] **Fase 1.5 (atual):** KaTeX e Mermaid no preview, notas de rodapé e realce de código, Tailwind v4, sumário na barra lateral, instalador assinado
 - [ ] **Fase 2:** sincronização com Google Drive
 - [ ] **Fase 3:** temas personalizados pelo usuário
 

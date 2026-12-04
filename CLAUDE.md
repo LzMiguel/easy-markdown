@@ -30,7 +30,7 @@ Você está atuando como engenheiro sênior no projeto **Easy Markdown**, um edi
 - **Camada de Serviços:** Componentes React nunca chamam `invoke()` do Tauri diretamente. Toda comunicação IPC vive em `src/services/`.
 - **Design System:** Visual técnico/produtividade (estilo Linear/Obsidian). Proibido hardcode de hex em componentes. Hoje os tokens são os `--c-*` de `src/tokens.css`; na etapa 5 da Fase 1.5 entram Tailwind CSS v4 e as variáveis semânticas (`--bg-primary`, `--bg-secondary`, `--border-subtle`, `--text-primary`, `--accent-primary`), com as pendências de `Design-System.md`.
 - **Ícones, fonte e idioma:** ícones só de `@tabler/icons-react`; JetBrains Mono na UI e no editor; todo texto visível em português do Brasil (os testes do app dependem desses textos).
-- **Preview Seguro:** Sempre sanitize o HTML do preview antes de renderizar. Hoje: markdown-it + DOMPurify; na etapa 1 da Fase 1.5: `unified/remark/rehype` com `rehype-sanitize`.
+- **Preview Seguro:** Sempre sanitize o HTML do preview antes de renderizar. Pipeline `unified/remark/rehype` com `rehype-sanitize`.
 
 ### Backend (`src-tauri/`)
 

@@ -14,7 +14,7 @@ O **Easy Markdown** usa **Tauri v2**: duas camadas que se comunicam por IPC (com
 │                  Frontend (WebView2 - Windows)                 │
 │  React 19 + TypeScript strict + Vite                           │
 │  ├── CodeMirror 6 (editor Markdown)                            │
-│  ├── markdown-it + DOMPurify (preview por blocos)              │
+│  ├── unified + rehype-sanitize (preview por blocos)            │
 │  └── src/services/ (clientes IPC tipados)                      │
 └──────────────────────────────┬─────────────────────────────────┘
                                │ Tauri IPC (invoke / listen)
@@ -35,7 +35,7 @@ O **Easy Markdown** usa **Tauri v2**: duas camadas que se comunicam por IPC (com
 
 - **Framework:** React 19 + TypeScript (strict, zero `any`), Vite.
 - **Editor:** CodeMirror 6 (`@codemirror/state`, `view`, `commands`, `language`, `lang-markdown`).
-- **Preview:** `markdown-it` + `markdown-it-task-lists`, sanitizado com `DOMPurify`.
+- **Preview:** `unified` (`remark-parse` + `remark-gfm` → `remark-rehype` → `rehype-raw`), sanitizado com `rehype-sanitize` (schema do GitHub), bloco a bloco com cache por bloco.
 - **Estado:** `useState` + refs em `App.tsx`.
 - **Estilo:** CSS puro com variáveis em `src/tokens.css` (`--c-*`, cada cor em `light-dark()`), regras em `src/app.css`.
 - **Ícones:** `@tabler/icons-react` (traço 1.75).
@@ -43,7 +43,7 @@ O **Easy Markdown** usa **Tauri v2**: duas camadas que se comunicam por IPC (com
 - **Idioma da interface:** português do Brasil.
 - **Lint:** oxlint (`npm run lint`, regras em `.oxlintrc.json`). As regras de React Compiler (`react/refs`, `react/immutability`, `react/set-state-in-effect`) ficam desligadas: o projeto não usa o compilador e guarda o valor mais recente em refs de propósito.
 
-_Planejado (Fase 1.5):_ `unified`/`remark`/`rehype` com `rehype-sanitize`, KaTeX, Mermaid e realce de código (etapas 1–3); Zustand (etapa 4); Tailwind CSS v4 com os tokens do `Design-System.md` (etapa 5).
+_Planejado (Fase 1.5):_ KaTeX, Mermaid e realce de código (etapas 2–3); Zustand (etapa 4); Tailwind CSS v4 com os tokens do `Design-System.md` (etapa 5).
 
 ### Backend (Rust / Tauri v2)
 

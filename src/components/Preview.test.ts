@@ -10,7 +10,7 @@ describe('patchBlocks', () => {
     shown = patchBlocks(host, shown, renderBlocks('a\n\nb!\n\nc'));
     expect([host.children[0], host.children[2]]).toEqual([pa, pc]);
     expect(host.children[1]).not.toBe(pb);
-    expect(host.textContent).toBe('a\nb!\nc\n'); // markdown-it ends each block with a newline
+    expect(host.textContent).toBe('ab!c');
     shown = patchBlocks(host, shown, renderBlocks('top\n\na\n\nb!\n\nc'));
     expect(host.children[1]).toBe(pa);
     expect(pa.getAttribute('data-line')).toBe('2');

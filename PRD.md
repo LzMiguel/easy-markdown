@@ -53,7 +53,7 @@ Uma etapa por vez: o agente implementa, o usuário testa, avalia e faz o commit,
 
 **Etapas:**
 
-1. **Pipeline do preview:** `unified/remark/rehype` com `rehype-sanitize` no lugar de `markdown-it` + DOMPurify, mantendo a renderização por blocos (requisito de 50.000 palavras sem lag) e o scroll sincronizado.
+1. ✅ **Pipeline do preview:** `unified/remark/rehype` com `rehype-sanitize` no lugar de `markdown-it` + DOMPurify, mantendo a renderização por blocos (requisito de 50.000 palavras sem lag) e o scroll sincronizado.
 2. **KaTeX e Mermaid** no preview; Mermaid renderizado também na exportação (hoje sai como código).
 3. **Preview completo:** footnotes e realce de sintaxe nos blocos de código.
 4. **Estado em Zustand:** `workspaceStore`, `editorStore` e `uiStore`, tirando o estado de `App.tsx`.

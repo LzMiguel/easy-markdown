@@ -6,8 +6,8 @@ Este documento define as regras, arquitetura, padrões de código e fluxo de tra
 
 - **Produto:** Easy Markdown — Editor de Markdown desktop offline para Windows.
 - **Experiência base:** split-screen, scroll sincronizado, toolbar e preview em tempo real.
-- **Stack atual:** Rust + Tauri v2 (Windows x64) | React 19 + TypeScript + Vite | CodeMirror 6 | markdown-it + DOMPurify | CSS com tokens `--c-*` | ícones Tabler, fonte JetBrains Mono | Pandoc + Typst (sidecars).
-- **Stack planejada (Fase 1.5):** unified/rehype, KaTeX, Mermaid, Zustand, Tailwind CSS v4 (ver `Architecture.md`).
+- **Stack atual:** Rust + Tauri v2 (Windows x64) | React 19 + TypeScript + Vite | CodeMirror 6 | unified (remark + rehype) com rehype-sanitize | CSS com tokens `--c-*` | ícones Tabler, fonte JetBrains Mono | Pandoc + Typst (sidecars).
+- **Stack planejada (Fase 1.5):** KaTeX, Mermaid, Zustand, Tailwind CSS v4 (ver `Architecture.md`).
 - **Documentação de Referência:** Consulte sempre `PRD.md`, `Architecture.md` e `Design-System.md` antes de propor mudanças estruturais.
 
 ## 2. Fluxo de Trabalho por Fases (Regra Crítica)
