@@ -2,11 +2,11 @@
 
 ## 1. Visão Geral
 
-O **Easy Markdown** é um editor de Markdown desktop nativo para **Windows**, leve, rápido e 100% funcional offline. Ele nasce com a experiência de escrita e produtividade inspirada no **StackEdit** (split-screen, scroll sincronizado, preview em tempo real, atalhos rápidos), mas reconstruído sobre uma arquitetura desktop moderna (Rust + Tauri v2 + React + CodeMirror 6) com acesso direto ao sistema de arquivos do Windows.
+O **Easy Markdown** é um editor de Markdown desktop nativo para **Windows**, leve, rápido e 100% funcional offline. Ele oferece uma experiência de escrita focada em produtividade (split-screen, scroll sincronizado, preview em tempo real, atalhos rápidos), sobre uma arquitetura desktop moderna (Rust + Tauri v2 + React + CodeMirror 6) com acesso direto ao sistema de arquivos do Windows.
 
 ## 2. Público-Alvo e Problema
 
-- **Problema:** Editores web como o StackEdit dependem de navegador, armazenam arquivos em cache do browser e dificultam o fluxo local com pastas do Windows. Editores desktop baseados em Electron consomem muita memória RAM.
+- **Problema:** Editores de Markdown na web dependem de navegador, armazenam arquivos em cache do browser e dificultam o fluxo local com pastas do Windows. Editores desktop baseados em Electron consomem muita memória RAM.
 - **Solução:** Um app desktop nativo em Tauri v2 com foco técnico/produtividade, leitura e gravação direta em arquivos `.md` locais e exportação de alta fidelidade para HTML, PDF e Word (`.docx`).
 
 ## 3. Escopo por Fases (Roadmap)
@@ -18,7 +18,7 @@ O **Easy Markdown** é um editor de Markdown desktop nativo para **Windows**, le
   - Suporte a fórmulas matemáticas (KaTeX) e diagramas (Mermaid) no preview.
   - Barra de ferramentas superior com ações rápidas (Negrito, Itálico, Títulos, Links, Imagens, Código, Citação, Listas, Tabela).
   - Atalhos de teclado padrão (Ctrl+B, Ctrl+I, Ctrl+S, Ctrl+O, Ctrl+N, Ctrl+Shift+P).
-- **Preview e Layout (Inspiração StackEdit):**
+- **Preview e Layout:**
   - Modo Split-Screen (Editor à esquerda, Preview à direita) com **scroll sincronizado**.
   - Modos alternáveis: Somente Editor, Split-Screen, Somente Preview.
   - Barra lateral esquerda retrátil: Explorador de arquivos/pastas locais e Sumário (Outline / TOC) do documento ativo.

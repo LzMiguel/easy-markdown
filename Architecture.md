@@ -54,7 +54,7 @@ _Planejado (Fase 1.5):_ `unified`/`remark`/`rehype` com `rehype-sanitize`, KaTeX
 
 ### Sidecars de exportação
 
-Em `src-tauri/binaries/` com o sufixo de triple do Tauri, baixados por `scripts/fetch-sidecars.ps1` (fora do git):
+Em `src-tauri/binaries/` com o sufixo de triple do Tauri, baixados à mão das releases no GitHub (fora do git; passo a passo no README, seção "Pandoc e Typst"):
 
 - `pandoc-x86_64-pc-windows-msvc.exe` (Pandoc 3.14): HTML autocontido e `.docx`; no PDF, converte para Typst.
 - `typst-x86_64-pc-windows-msvc.exe` (Typst 0.15.1): compila o PDF. O `--pdf-engine` do Pandoc não aceita um binário com outro nome, por isso são dois passos.
@@ -65,15 +65,14 @@ Em `src-tauri/binaries/` com o sufixo de triple do Tauri, baixados por `scripts/
 easy-markdown/
 ├── AGENTS.md, CLAUDE.md          # regras para agentes de IA
 ├── PRD.md, Architecture.md, Design-System.md
-├── scripts/fetch-sidecars.ps1    # baixa Pandoc e Typst
-├── e2e/                          # Playwright + backend falso (fake-tauri.js)
 ├── src/
 │   ├── main.tsx, App.tsx         # App.tsx concentra estado, IO e layout
 │   ├── tokens.css, app.css
 │   ├── markdown.ts               # renderização por blocos + sanitização + imagens locais
 │   ├── format.ts                 # comandos de formatação (funções puras)
 │   ├── scrollSync.ts             # âncoras linha ↔ pixel
-│   ├── core.test.ts              # testes Vitest
+│   ├── *.test.ts(x)              # testes Vitest, um por módulo; App.*.test.tsx cobrem os fluxos
+│   ├── test/                     # setup do jsdom, backend falso (fakeTauri.ts) e helpers
 │   ├── components/               # Editor, Preview, Explorer, NavBar, Menu, StartScreen, ui
 │   └── services/                 # fs.ts, export.ts, events.ts (únicos que importam @tauri-apps/api)
 └── src-tauri/
@@ -114,7 +113,7 @@ Eventos do backend: `fs-changed` (caminhos alterados; lista vazia = "pode ter mu
 - **Escopo de caminhos:** o webview não tem permissão de `fs`, `dialog` nem `shell`. Só ficam acessíveis caminhos que vieram de diálogo nativo, Recentes ou arrastar. O asset protocol libera, só para imagens, as pastas abertas.
 - **Conflitos externos:** antes de gravar, o app compara o mtime. O watcher (debounce de 300 ms) recarrega sem edições pendentes ou pergunta com edições. O próprio save não relê a árvore.
 - **Codificação:** arquivos não UTF-8 abrem com aviso e não entram no salvamento automático. CRLF é preservado ao gravar.
-- **Preview por blocos:** cada bloco de nível superior é renderizado e sanitizado uma vez (cache por HTML); `Preview.tsx` troca só os blocos que mudaram no DOM. Meta: digitar sem travar em 50.000 palavras (testado no e2e F01-E4).
+- **Preview por blocos:** cada bloco de nível superior é renderizado e sanitizado uma vez (cache por HTML); `Preview.tsx` troca só os blocos que mudaram no DOM. Meta: digitar sem travar em 50.000 palavras (conferir manualmente).
 - **Scroll sincronizado:** cada bloco recebe `data-line` (linha absoluta) e os elementos internos `data-rel` (linha relativa); a posição é interpolada entre âncoras, com cache até o conteúdo ou a altura mudar.
 - **Uma pergunta por vez:** um diálogo novo cancela o anterior, e os atalhos ficam bloqueados enquanto há diálogo aberto. Assim ninguém fica esperando uma resposta que não vem.
 - **Desacoplamento:** componentes React nunca importam `@tauri-apps/api`; tudo passa por `src/services/`.

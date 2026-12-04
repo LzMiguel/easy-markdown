@@ -2,7 +2,7 @@
 
 ## 1. Direção Visual
 
-- **Estilo:** Técnico e de Produtividade (inspirado na clareza do **Linear**, ergonomia do **Obsidian** e fluxo funcional do **StackEdit**).
+- **Estilo:** Técnico e de Produtividade (inspirado na clareza do **Linear**, e ergonomia do **Obsidian**).
 - **Princípios:**
   - **Densidade equilibrada:** Controles compactos que maximizam a área útil de escrita e leitura.
   - **Hierarquia por contraste sutil:** Uso de bordas finas (`1px`) e elevação tonal discreta em vez de sombras pesadas.

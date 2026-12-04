@@ -4,8 +4,8 @@ Você está atuando como engenheiro sênior no projeto **Easy Markdown**, um edi
 
 ## 1. Visão do Produto e Escopo
 
-- **Objetivo:** Substituir a dependência de navegador do StackEdit por um app desktop rápido, offline-first, com visual técnico/produtividade e acesso direto ao sistema de arquivos do Windows.
-- **Referência Funcional:** StackEdit (split-screen, scroll sincronizado, toolbar rápida, outline, preview com GFM, KaTeX e Mermaid).
+- **Objetivo:** Um app desktop rápido, offline-first, com visual técnico/produtividade e acesso direto ao sistema de arquivos do Windows.
+- **Experiência base:** split-screen, scroll sincronizado, toolbar rápida, outline, preview com GFM, KaTeX e Mermaid.
 - **Exportação (Alta Fidelidade):** HTML autocontido, Word (`.docx`) via **Pandoc** sidecar e PDF via **Pandoc + Typst** sidecar.
 - **Roadmap:**
   - **Fase 1 (Concluída):** Core completo offline + File-system nativo + Exportação + Light/Dark.
@@ -16,7 +16,7 @@ Você está atuando como engenheiro sênior no projeto **Easy Markdown**, um edi
 ## 2. Fluxo de Trabalho por Fases
 
 - **Uma etapa por vez:** o trabalho segue as fases e etapas do `PRD.md`. O agente implementa uma etapa e para.
-- **Testes e commits são do usuário:** o agente não roda testes (`npm test`, `npm run e2e`, `cargo test`, typecheck, build) e não faz commit nem push.
+- **Testes e commits são do usuário:** o agente não roda testes (`npm test`, `cargo test`, typecheck, build) e não faz commit nem push.
 - **Ciclo:** o agente faz a mudança → o usuário testa e avalia → o usuário faz o commit → só então segue-se para a próxima etapa.
 - **Entrega de cada etapa:** arquivos alterados, o que testar (comandos e passos na janela do app) e uma mensagem de commit sugerida (Conventional Commits).
 - **Mudanças cirúrgicas:** pequenas, explicáveis e preservando a estrutura existente.
@@ -28,7 +28,7 @@ Você está atuando como engenheiro sênior no projeto **Easy Markdown**, um edi
 - **Zero `any`:** TypeScript em modo `strict`.
 - **Camada de Serviços:** Componentes React nunca chamam `invoke()` do Tauri diretamente. Toda comunicação IPC vive em `src/services/`.
 - **Design System:** Visual técnico/produtividade (estilo Linear/Obsidian). Proibido hardcode de hex em componentes. Hoje os tokens são os `--c-*` de `src/tokens.css`; na etapa 5 da Fase 1.5 entram Tailwind CSS v4 e as variáveis semânticas (`--bg-primary`, `--bg-secondary`, `--border-subtle`, `--text-primary`, `--accent-primary`), com as pendências de `Design-System.md` §6.
-- **Ícones, fonte e idioma:** ícones só de `@tabler/icons-react`; JetBrains Mono na UI e no editor; todo texto visível em português do Brasil (os e2e dependem desses textos).
+- **Ícones, fonte e idioma:** ícones só de `@tabler/icons-react`; JetBrains Mono na UI e no editor; todo texto visível em português do Brasil (os testes do app dependem desses textos).
 - **Preview Seguro:** Sempre sanitize o HTML do preview antes de renderizar. Hoje: markdown-it + DOMPurify; na etapa 1 da Fase 1.5: `unified/remark/rehype` com `rehype-sanitize`.
 
 ### Backend (`src-tauri/`)
@@ -53,6 +53,6 @@ Você está atuando como engenheiro sênior no projeto **Easy Markdown**, um edi
 
 1. Nenhuma funcionalidade de uma fase futura vazou para a etapa atual.
 2. Lista dos arquivos alterados.
-3. O que o usuário deve validar: `npx tsc --noEmit`, `npm run build`, `cargo check --manifest-path src-tauri/Cargo.toml`, os testes afetados (`npm test`, `npm run e2e`, `cargo test --manifest-path src-tauri/Cargo.toml`) e os passos manuais em `npm run tauri dev`.
+3. O que o usuário deve validar: `npx tsc --noEmit`, `npm run build`, `cargo check --manifest-path src-tauri/Cargo.toml`, os testes afetados (`npm test`, `cargo test --manifest-path src-tauri/Cargo.toml`) e os passos manuais em `npm run tauri dev`.
 4. Mensagem de commit sugerida. O commit é feito pelo usuário.
 5. Respostas ao usuário diretas e práticas.

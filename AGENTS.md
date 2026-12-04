@@ -5,7 +5,7 @@ Este documento define as regras, arquitetura, padrões de código e fluxo de tra
 ## 1. Contexto do Projeto
 
 - **Produto:** Easy Markdown — Editor de Markdown desktop offline para Windows.
-- **Referência Funcional:** StackEdit (split-screen, scroll sincronizado, toolbar, preview em tempo real).
+- **Experiência base:** split-screen, scroll sincronizado, toolbar e preview em tempo real.
 - **Stack atual:** Rust + Tauri v2 (Windows x64) | React 19 + TypeScript + Vite | CodeMirror 6 | markdown-it + DOMPurify | CSS com tokens `--c-*` | ícones Tabler, fonte JetBrains Mono | Pandoc + Typst (sidecars).
 - **Stack planejada (Fase 1.5):** unified/rehype, KaTeX, Mermaid, Zustand, Tailwind CSS v4 (ver `Architecture.md`).
 - **Documentação de Referência:** Consulte sempre `PRD.md`, `Architecture.md` e `Design-System.md` antes de propor mudanças estruturais.
@@ -13,7 +13,7 @@ Este documento define as regras, arquitetura, padrões de código e fluxo de tra
 ## 2. Fluxo de Trabalho por Fases (Regra Crítica)
 
 - **Uma etapa por vez:** o trabalho segue as fases e etapas do `PRD.md`. O agente implementa uma etapa e para.
-- **Testes e commits são do usuário:** o agente não roda testes (`npm test`, `npm run e2e`, `cargo test`, typecheck, build) e não faz commit nem push.
+- **Testes e commits são do usuário:** o agente não roda testes (`npm test`, `cargo test`, typecheck, build) e não faz commit nem push.
 - **Ciclo:** o agente faz a mudança → o usuário testa e avalia → o usuário faz o commit → só então segue-se para a próxima etapa.
 - **Entrega de cada etapa:** arquivos alterados, o que testar (comandos e passos na janela do app) e uma mensagem de commit sugerida (Conventional Commits).
 - **Mudanças cirúrgicas:** pequenas, explicáveis e preservando a estrutura existente.
@@ -26,7 +26,7 @@ Este documento define as regras, arquitetura, padrões de código e fluxo de tra
 - **Isolamento de IPC:** Nunca importe `@tauri-apps/api` diretamente dentro de componentes React. Centralize todas as chamadas em `src/services/`.
 - **Estilização:** Nunca use cores hex hardcoded em componentes. Hoje: tokens `--c-*` de `src/tokens.css`. A partir da etapa 5 da Fase 1.5: Tailwind CSS v4 com os tokens do `Design-System.md` (`var(--bg-primary)`, etc.).
 - **Ícones e fonte:** só `@tabler/icons-react` e JetBrains Mono (via `--font-ui`/`--font-mono`); o texto do preview usa `--font-sans`.
-- **Idioma:** todo texto visível ao usuário (rótulos, diálogos, erros do Rust) em português do Brasil; os testes e2e localizam elementos por esses textos.
+- **Idioma:** todo texto visível ao usuário (rótulos, diálogos, erros do Rust) em português do Brasil; os testes do app localizam elementos por esses textos.
 - **Editor:** Toda configuração do CodeMirror 6 (extensões, keymaps, tema) fica encapsulada no componente do editor (`src/components/Editor.tsx`; `src/components/editor/` após a etapa 6).
 
 ### Backend (Rust / Tauri v2)
@@ -48,7 +48,7 @@ Este documento define as regras, arquitetura, padrões de código e fluxo de tra
 O agente não roda estes comandos: lista-os na entrega de cada etapa para o usuário validar.
 
 - Frontend typecheck: `npx tsc --noEmit`
-- Testes: `npm test`, `npm run e2e`, `cargo test --manifest-path src-tauri/Cargo.toml`
+- Testes: `npm test`, `cargo test --manifest-path src-tauri/Cargo.toml`
 - Frontend build: `npm run build`
 - Rust check: `cargo check --manifest-path src-tauri/Cargo.toml`
 - Dev desktop (Windows): `npm run tauri dev`

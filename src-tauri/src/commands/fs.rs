@@ -181,18 +181,18 @@ pub fn file_modified(scope: State<'_, Scope>, path: String) -> Option<u64> {
 
 #[tauri::command]
 pub fn create_file(scope: State<'_, Scope>, dir: String, name: String) -> Result<String, String> {
-    let p = scope.check_new(&dir, &name)?;
-    File::create_new(&p).map_err(|e| match e.kind() {
-        io::ErrorKind::AlreadyExists => format!("\"{name}\" já existe aqui."),
-        _ => err("criar", &p, e),
-    })?;
-    Ok(p.to_string_lossy().into_owned())
+    create(&scope, &dir, &name, false)
 }
 
 #[tauri::command]
 pub fn create_folder(scope: State<'_, Scope>, dir: String, name: String) -> Result<String, String> {
-    let p = scope.check_new(&dir, &name)?;
-    fs::create_dir(&p).map_err(|e| match e.kind() {
+    create(&scope, &dir, &name, true)
+}
+
+fn create(scope: &Scope, dir: &str, name: &str, folder: bool) -> Result<String, String> {
+    let p = scope.check_new(dir, name)?;
+    let made = if folder { fs::create_dir(&p) } else { File::create_new(&p).map(drop) };
+    made.map_err(|e| match e.kind() {
         io::ErrorKind::AlreadyExists => format!("\"{name}\" já existe aqui."),
         _ => err("criar", &p, e),
     })?;
@@ -202,10 +202,14 @@ pub fn create_folder(scope: State<'_, Scope>, dir: String, name: String) -> Resu
 /// Renames in place: the new name stays in the same folder.
 #[tauri::command]
 pub fn rename_path(scope: State<'_, Scope>, path: String, new_name: String) -> Result<String, String> {
-    let old = scope.check(&path)?;
-    crate::services::scope::validate_name(&new_name)?;
+    rename(&scope, &path, &new_name)
+}
+
+fn rename(scope: &Scope, path: &str, new_name: &str) -> Result<String, String> {
+    let old = scope.check(path)?;
+    crate::services::scope::validate_name(new_name)?;
     let dir = old.parent().ok_or("Não é possível renomear uma unidade.")?;
-    let new = dir.join(&new_name);
+    let new = dir.join(new_name);
     // a case-only rename (água.md -> Água.md) is the same file on Windows, so allow it
     let same_file = new.to_string_lossy().to_lowercase() == old.to_string_lossy().to_lowercase();
     if new.exists() && !same_file {
@@ -359,5 +363,58 @@ mod tests {
         let names: Vec<_> = tree.iter().map(|n| n.name.as_str()).collect();
         assert_eq!(names, ["Alpha", "zeta", "A.markdown", "b.md"]);
         assert_eq!(tree[1].children[0].name, "inner.md");
+    }
+
+    /// A temp folder opened as the workspace, with notes.md inside.
+    fn workspace() -> (tempfile::TempDir, Scope, String) {
+        let d = tempfile::tempdir().unwrap();
+        fs::write(d.path().join("notes.md"), "x").unwrap();
+        let s = Scope::default();
+        let root = s.allow_root(d.path()).unwrap().to_string_lossy().into_owned();
+        (d, s, root)
+    }
+
+    #[test]
+    fn create_file_and_folder_refuse_a_taken_name() {
+        let (_d, s, root) = workspace();
+        assert!(Path::new(&create(&s, &root, "new.md", false).unwrap()).is_file());
+        assert!(Path::new(&create(&s, &root, "Arquivo", true).unwrap()).is_dir());
+        // NTFS is case-insensitive: NOTES.md is notes.md
+        for (name, folder) in [("notes.md", false), ("NOTES.md", false), ("Arquivo", true), ("new.md", true)] {
+            assert_eq!(create(&s, &root, name, folder).unwrap_err(), format!("\"{name}\" já existe aqui."));
+        }
+    }
+
+    #[test]
+    fn rename_stays_in_the_folder_refuses_taken_names_and_allows_case_only() {
+        let (d, s, root) = workspace();
+        fs::write(d.path().join("other.md"), "y").unwrap();
+        let notes = format!("{root}\\notes.md");
+        assert_eq!(rename(&s, &notes, "other.md").unwrap_err(), "\"other.md\" já existe aqui.");
+        assert!(rename(&s, &notes, "..\\out.md").is_err());
+        let renamed = rename(&s, &notes, "Notes.md").unwrap();
+        assert!(renamed.ends_with("\\Notes.md"));
+        let moved = rename(&s, &renamed, "Ideias.md").unwrap();
+        assert_eq!(fs::read_to_string(&moved).unwrap(), "x");
+        assert!(!d.path().join("Notes.md").exists());
+
+        // a single opened file is still allowed under its new name
+        let single = Scope::default();
+        let f = single.allow_file(Path::new(&moved)).unwrap();
+        let back = rename(&single, f.to_str().unwrap(), "b.md").unwrap();
+        assert!(single.check(&back).is_ok());
+    }
+
+    #[test]
+    fn read_then_write_keeps_crlf_and_flags_non_utf8() {
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("w.md");
+        fs::write(&f, "a\r\nb\r\n").unwrap();
+        let r = read_file(&f).unwrap();
+        assert_eq!((r.content.as_str(), r.line_ending, r.lossy, r.name.as_str()), ("a\nb\n", LineEnding::Crlf, false, "w.md"));
+        atomic_write(&f, &encode(&(r.content + "c\n"), r.line_ending)).unwrap();
+        assert_eq!(fs::read(&f).unwrap(), b"a\r\nb\r\nc\r\n");
+        fs::write(&f, b"Caf\xe9").unwrap();
+        assert!(read_file(&f).unwrap().lossy);
     }
 }

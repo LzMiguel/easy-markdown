@@ -208,7 +208,7 @@ mod tests {
     #[test]
     fn exports_html_docx_and_pdf_with_the_real_sidecars() {
         if !bin("pandoc").exists() || !bin("typst").exists() {
-            eprintln!("sidecars ausentes: rode scripts/fetch-sidecars.ps1. Pulando.");
+            eprintln!("sidecars ausentes: veja "Pandoc e Typst" no README. Pulando.");
             return;
         }
         let d = tempfile::tempdir().unwrap();
