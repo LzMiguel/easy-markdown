@@ -51,6 +51,7 @@ O agente não roda estes comandos: lista-os na entrega de cada etapa para o usu�
 - Testes: `npm test`, `cargo test --manifest-path src-tauri/Cargo.toml`
 - Frontend build: `npm run build`
 - Rust check: `cargo check --manifest-path src-tauri/Cargo.toml`
+- Lint: `npm run lint` (oxlint) e `npm run cargo:test` (`cargo fmt`, `cargo clippy` e `cargo test`)
 - Dev desktop (Windows): `npm run tauri dev`
 
 ## 6. Convenções de Commit e Entrega

@@ -47,6 +47,9 @@ Uma etapa por vez: o agente implementa, o usuário testa, avalia e faz o commit,
 - Ícones `@tabler/icons-react` e fonte JetBrains Mono na interface e no editor.
 - Paleta única com `light-dark()` e impressão sempre em cores claras.
 - Script `scripts/fetch-sidecars.ps1` e README para o GitHub.
+- Pasta padrão `%USERPROFILE%\Easy Markdown`, aberta ao iniciar e criada no primeiro uso com `Bem-vindo.md` (exemplos) e `Como usar.md` (guia).
+- Lint com oxlint no frontend e `cargo fmt` + `cargo clippy` no Rust (`npm run lint`, `npm run cargo:test`).
+- Correções de foco: "Cancelar" focado nos diálogos destrutivos, teclas da árvore no item focado, editor focado em "Novo arquivo".
 
 **Etapas:**
 

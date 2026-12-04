@@ -12,7 +12,8 @@ pub struct Scope {
 }
 
 fn canonical(p: &Path) -> Result<PathBuf, String> {
-    dunce::canonicalize(p).map_err(|e| format!("Não foi possível encontrar \"{}\": {e}", p.display()))
+    dunce::canonicalize(p)
+        .map_err(|e| format!("Não foi possível encontrar \"{}\": {e}", p.display()))
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -40,7 +41,8 @@ impl Scope {
     }
 
     fn allowed(&self, c: &Path) -> bool {
-        lock(&self.roots).iter().any(|r| c.starts_with(r)) || lock(&self.files).iter().any(|f| f == c)
+        lock(&self.roots).iter().any(|r| c.starts_with(r))
+            || lock(&self.files).iter().any(|f| f == c)
     }
 
     /// An existing path the user opened (or that is inside an opened folder).
@@ -49,7 +51,10 @@ impl Scope {
         if self.allowed(&c) {
             Ok(c)
         } else {
-            Err(format!("\"{}\" está fora das pastas que você abriu.", c.display()))
+            Err(format!(
+                "\"{}\" está fora das pastas que você abriu.",
+                c.display()
+            ))
         }
     }
 
@@ -69,8 +74,8 @@ impl Scope {
 }
 
 const RESERVED: [&str; 22] = [
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-    "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 ];
 
 /// A plain Windows file or folder name: no separators, no traversal, no reserved names.
@@ -85,7 +90,9 @@ pub fn validate_name(name: &str) -> Result<(), String> {
     if n.ends_with('.') {
         return Err("O nome não pode terminar com ponto.".into());
     }
-    if let Some(c) = n.chars().find(|c| matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || (*c as u32) < 32) {
+    if let Some(c) = n.chars().find(|c| {
+        matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || (*c as u32) < 32
+    }) {
         return Err(format!("O nome não pode conter \"{c}\"."));
     }
     let stem = n.split('.').next().unwrap_or("").to_ascii_uppercase();
@@ -107,7 +114,9 @@ mod tests {
     fn names() {
         assert!(validate_name("notes.md").is_ok());
         assert!(validate_name("Relatório 2026.md").is_ok());
-        for bad in ["", " a", "a ", "a.", "a/b", "a\\b", "..", "con", "NUL.md", "a:b", "x?"] {
+        for bad in [
+            "", " a", "a ", "a.", "a/b", "a\\b", "..", "con", "NUL.md", "a:b", "x?",
+        ] {
             assert!(validate_name(bad).is_err(), "{bad:?} should be rejected");
         }
     }
@@ -122,8 +131,14 @@ mod tests {
 
         let s = Scope::default();
         s.allow_root(&inside).unwrap();
-        assert!(s.check(inside.join("sub").join("a.md").to_str().unwrap()).is_ok());
-        assert!(s.check(dir.path().join("secret.md").to_str().unwrap()).is_err());
+        assert!(
+            s.check(inside.join("sub").join("a.md").to_str().unwrap())
+                .is_ok()
+        );
+        assert!(
+            s.check(dir.path().join("secret.md").to_str().unwrap())
+                .is_err()
+        );
         // traversal out of the root resolves to the real path and is refused
         let sneaky = inside.join("sub").join("..").join("..").join("secret.md");
         assert!(s.check(sneaky.to_str().unwrap()).is_err());
@@ -133,7 +148,10 @@ mod tests {
         // a single opened file allows that file only, and no new files next to it
         let s2 = Scope::default();
         s2.allow_file(&dir.path().join("secret.md")).unwrap();
-        assert!(s2.check(dir.path().join("secret.md").to_str().unwrap()).is_ok());
+        assert!(
+            s2.check(dir.path().join("secret.md").to_str().unwrap())
+                .is_ok()
+        );
         assert!(s2.check_new(dir.path().to_str().unwrap(), "x.md").is_err());
     }
 }

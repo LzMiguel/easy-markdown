@@ -15,6 +15,7 @@ Editores de Markdown na web guardam os arquivos no cache do navegador. Editores 
 
 - **Editor e preview lado a lado**, com rolagem sincronizada por linha do código-fonte.
 - **Markdown do GitHub (GFM):** tabelas, listas de tarefas, tachado, links automáticos e imagens locais no preview.
+- **Pasta padrão:** `%USERPROFILE%\Easy Markdown` abre ao iniciar; na primeira vez é criada com as notas `Bem-vindo.md` (exemplos) e `Como usar.md` (guia).
 - **Pastas de verdade:** abre uma pasta, mostra a árvore de notas, cria, renomeia e exclui. A exclusão vai para a Lixeira do Windows.
 - **Salvamento automático seguro:** grava um segundo depois que você para de digitar. Se outro programa mudar o arquivo, o app recarrega ou pergunta qual versão manter.
 - **Exportação offline:** HTML autocontido (estilos e imagens embutidos), Word (`.docx`) e PDF, com Pandoc e Typst empacotados no instalador.
@@ -31,7 +32,7 @@ Algumas escolhas que fazem diferença no uso real:
 | Problema                                                            | Solução                                                                                                                                                                                                        |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Queda de energia no meio de um save corrompe a nota                 | **Escrita atômica:** grava num arquivo temporário na mesma pasta, faz `fsync` e renomeia por cima. Fica o arquivo antigo ou o novo, nunca metade.                                                              |
-| Um script injetado no preview poderia ler qualquer arquivo do disco | **Escopo de caminhos no Rust:** cada comando confere o caminho contra as pastas que o usuário abriu por um diálogo nativo, recentes ou arrastar. O webview não recebe permissão de `fs`, `shell` nem `dialog`. |
+| Um script injetado no preview poderia ler qualquer arquivo do disco | **Escopo de caminhos no Rust:** cada comando confere o caminho contra as pastas que o usuário abriu por um diálogo nativo, recentes ou arrastar, mais a pasta padrão. O webview não recebe permissão de `fs`, `shell` nem `dialog`. |
 | HTML do usuário no preview (XSS)                                    | Todo HTML renderizado passa pelo **DOMPurify**, com uma **CSP** restrita no Tauri.                                                                                                                             |
 | Digitar em documentos enormes trava o preview                       | **Renderização por blocos:** cada bloco é sanitizado uma vez e guardado em cache; só os blocos alterados são trocados no DOM.                                                                                  |
 | O save sobrescreve uma edição feita em outro programa               | **Detecção de conflito:** o app compara a data de modificação antes de gravar e reage aos eventos de um file watcher.                                                                                          |
@@ -50,6 +51,7 @@ Algumas escolhas que fazem diferença no uso real:
 | Rust       | `notify` (watcher), `trash`, `dunce`, `tokio`, `serde`          |
 | Visual     | CSS variables com `light-dark()`, ícones Tabler, JetBrains Mono |
 | Testes     | Vitest + Testing Library (jsdom), `cargo test`                  |
+| Lint       | oxlint (`.oxlintrc.json`), `cargo clippy` e `cargo fmt`         |
 
 ## Arquitetura
 
@@ -127,7 +129,9 @@ Outras versões podem funcionar, mas estas são as testadas. O `cargo test` roda
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npx tsc --noEmit`                                | Tipos (strict)                                                                                                                                                                              |
 | `npm test`                                        | Formatação, renderização por blocos, patch do DOM do preview, scroll sync, imagens locais e os fluxos do app (`src/App.*.test.tsx`) em jsdom com um backend falso (`src/test/fakeTauri.ts`) |
-| `cargo test --manifest-path src-tauri/Cargo.toml` | Escrita atômica, codificação, escopo de caminhos, nomes do Windows e exportação com os sidecars reais                                                                                       |
+| `cargo test --manifest-path src-tauri/Cargo.toml` | Escrita atômica, codificação, escopo de caminhos, nomes do Windows, criação da pasta padrão e exportação com os sidecars reais                                                              |
+| `npm run lint`                                    | oxlint no frontend (regras de TypeScript, React, unicorn e oxc)                                                                                                                             |
+| `npm run cargo:test`                              | `cargo fmt` (reformata os arquivos), `cargo clippy` sem warnings e `cargo test`                                                                                                             |
 
 ## Estrutura
 
@@ -141,6 +145,7 @@ src/                  frontend React
 src-tauri/src/
   commands/           fs.rs, export.rs, config.rs
   services/           scope.rs (caminhos permitidos), watcher.rs
+src-tauri/welcome/    notas de boas-vindas copiadas para a pasta padrão no primeiro uso
 ```
 
 ## Roadmap
@@ -155,3 +160,4 @@ src-tauri/src/
 - Fórmulas (`$...$`) aparecem como texto no preview; a exportação as renderiza. Diagramas Mermaid aparecem como código nos dois.
 - Os ícones do app ainda são os padrão do Tauri.
 - O instalador não é assinado: o SmartScreen avisa na primeira execução.
+- Como a pasta padrão abre ao iniciar, a tela inicial com a lista de recentes só aparece se ela não puder ser criada.

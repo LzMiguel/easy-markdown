@@ -25,7 +25,9 @@ fn err(action: &str, p: &Path, e: io::Error) -> String {
 
 fn mtime_ms(p: &Path) -> io::Result<u64> {
     let t = fs::metadata(p)?.modified()?;
-    Ok(t.duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0))
+    Ok(t.duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0))
 }
 
 pub fn is_markdown(p: &Path) -> bool {
@@ -37,9 +39,17 @@ pub fn is_markdown(p: &Path) -> bool {
 /// Write to a temp file in the same folder, flush it to disk, then rename it over the target,
 /// so a crash or power loss leaves either the old file or the new one, never half of one.
 pub fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let dir = path.parent().ok_or_else(|| io::Error::other("sem pasta pai"))?;
-    let name = path.file_name().ok_or_else(|| io::Error::other("sem nome de arquivo"))?.to_string_lossy();
-    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let dir = path
+        .parent()
+        .ok_or_else(|| io::Error::other("sem pasta pai"))?;
+    let name = path
+        .file_name()
+        .ok_or_else(|| io::Error::other("sem nome de arquivo"))?
+        .to_string_lossy();
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
     let tmp = dir.join(format!(".{name}.{}-{nanos}.tmp", std::process::id()));
     let result = (|| {
         let mut f = File::create_new(&tmp)?;
@@ -82,18 +92,36 @@ fn list(dir: &Path, depth: usize, count: &mut usize) -> Result<Vec<FileNode>, St
         if ft.is_dir() || is_markdown(&path) {
             *count += 1;
             if *count > MAX_TREE_ENTRIES {
-                return Err(format!("Esta pasta tem mais de {MAX_TREE_ENTRIES} notas e pastas. Abra uma pasta menor."));
+                return Err(format!(
+                    "Esta pasta tem mais de {MAX_TREE_ENTRIES} notas e pastas. Abra uma pasta menor."
+                ));
             }
-            let children = if ft.is_dir() && depth < MAX_TREE_DEPTH { list(&path, depth + 1, count)? } else { vec![] };
-            out.push(FileNode { name, path: path.to_string_lossy().into_owned(), is_dir: ft.is_dir(), children });
+            let children = if ft.is_dir() && depth < MAX_TREE_DEPTH {
+                list(&path, depth + 1, count)?
+            } else {
+                vec![]
+            };
+            out.push(FileNode {
+                name,
+                path: path.to_string_lossy().into_owned(),
+                is_dir: ft.is_dir(),
+                children,
+            });
         }
     }
-    out.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    out.sort_by(|a, b| {
+        b.is_dir
+            .cmp(&a.is_dir)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
     Ok(out)
 }
 
 #[tauri::command]
-pub async fn read_directory_tree(scope: State<'_, Scope>, path: String) -> Result<Vec<FileNode>, String> {
+pub async fn read_directory_tree(
+    scope: State<'_, Scope>,
+    path: String,
+) -> Result<Vec<FileNode>, String> {
     let root = scope.check(&path)?;
     tauri::async_runtime::spawn_blocking(move || list(&root, 0, &mut 0))
         .await
@@ -128,7 +156,11 @@ pub fn decode(bytes: &[u8]) -> (String, LineEnding, bool) {
         Ok(s) => (s.to_owned(), false),
         Err(_) => (String::from_utf8_lossy(bytes).into_owned(), true),
     };
-    let ending = if text.contains("\r\n") { LineEnding::Crlf } else { LineEnding::Lf };
+    let ending = if text.contains("\r\n") {
+        LineEnding::Crlf
+    } else {
+        LineEnding::Lf
+    };
     (text.replace("\r\n", "\n"), ending, lossy)
 }
 
@@ -149,7 +181,10 @@ fn read_file(p: &Path) -> Result<FileContent, String> {
     let (content, line_ending, lossy) = decode(&bytes);
     Ok(FileContent {
         path: p.to_string_lossy().into_owned(),
-        name: p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+        name: p
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
         content,
         line_ending,
         modified_ms: mtime_ms(p).map_err(|e| err("ler", p, e))?,
@@ -165,7 +200,12 @@ pub fn read_markdown_file(scope: State<'_, Scope>, path: String) -> Result<FileC
 
 /// Returns the new modification time, so the frontend can tell its own writes from outside edits.
 #[tauri::command(async)]
-pub fn write_markdown_file(scope: State<'_, Scope>, path: String, content: String, line_ending: LineEnding) -> Result<u64, String> {
+pub fn write_markdown_file(
+    scope: State<'_, Scope>,
+    path: String,
+    content: String,
+    line_ending: LineEnding,
+) -> Result<u64, String> {
     let p = scope.check(&path)?;
     atomic_write(&p, &encode(&content, line_ending)).map_err(|e| err("salvar", &p, e))?;
     mtime_ms(&p).map_err(|e| err("salvar", &p, e))
@@ -191,7 +231,11 @@ pub fn create_folder(scope: State<'_, Scope>, dir: String, name: String) -> Resu
 
 fn create(scope: &Scope, dir: &str, name: &str, folder: bool) -> Result<String, String> {
     let p = scope.check_new(dir, name)?;
-    let made = if folder { fs::create_dir(&p) } else { File::create_new(&p).map(drop) };
+    let made = if folder {
+        fs::create_dir(&p)
+    } else {
+        File::create_new(&p).map(drop)
+    };
     made.map_err(|e| match e.kind() {
         io::ErrorKind::AlreadyExists => format!("\"{name}\" já existe aqui."),
         _ => err("criar", &p, e),
@@ -201,7 +245,11 @@ fn create(scope: &Scope, dir: &str, name: &str, folder: bool) -> Result<String, 
 
 /// Renames in place: the new name stays in the same folder.
 #[tauri::command]
-pub fn rename_path(scope: State<'_, Scope>, path: String, new_name: String) -> Result<String, String> {
+pub fn rename_path(
+    scope: State<'_, Scope>,
+    path: String,
+    new_name: String,
+) -> Result<String, String> {
     rename(&scope, &path, &new_name)
 }
 
@@ -225,7 +273,12 @@ fn rename(scope: &Scope, path: &str, new_name: &str) -> Result<String, String> {
 #[tauri::command]
 pub fn delete_to_trash(scope: State<'_, Scope>, path: String) -> Result<(), String> {
     let p = scope.check(&path)?;
-    trash::delete(&p).map_err(|e| format!("Não foi possível mover \"{}\" para a Lixeira: {e}", p.display()))
+    trash::delete(&p).map_err(|e| {
+        format!(
+            "Não foi possível mover \"{}\" para a Lixeira: {e}",
+            p.display()
+        )
+    })
 }
 
 // ---------- opening: dialogs, recents, drops ----------
@@ -240,7 +293,11 @@ pub struct Opened {
 /// Start watching, let the preview load images from it, and remember it. `p` must already be in scope.
 pub fn activate(app: &AppHandle, watcher: &Watcher, p: &Path) -> Result<Opened, String> {
     let is_dir = p.is_dir();
-    let (target, recursive) = if is_dir { (p, true) } else { (p.parent().unwrap_or(p), false) };
+    let (target, recursive) = if is_dir {
+        (p, true)
+    } else {
+        (p.parent().unwrap_or(p), false)
+    };
     if let Err(e) = watcher.watch(app, target, recursive) {
         log::warn!("{e}"); // the editor still works without live reload
     }
@@ -249,23 +306,50 @@ pub fn activate(app: &AppHandle, watcher: &Watcher, p: &Path) -> Result<Opened, 
         log::warn!("{e}"); // the preview just shows broken images
     }
     config::add_recent(app, p, is_dir);
-    Ok(Opened { path: p.to_string_lossy().into_owned(), is_dir })
+    Ok(Opened {
+        path: p.to_string_lossy().into_owned(),
+        is_dir,
+    })
 }
 
-fn open_path(app: &AppHandle, scope: &Scope, watcher: &Watcher, p: PathBuf) -> Result<Opened, String> {
-    let c = if p.is_dir() { scope.allow_root(&p)? } else { scope.allow_file(&p)? };
+fn open_path(
+    app: &AppHandle,
+    scope: &Scope,
+    watcher: &Watcher,
+    p: PathBuf,
+) -> Result<Opened, String> {
+    let c = if p.is_dir() {
+        scope.allow_root(&p)?
+    } else {
+        scope.allow_file(&p)?
+    };
     activate(app, watcher, &c)
 }
 
 #[tauri::command]
-pub async fn pick_folder(app: AppHandle, scope: State<'_, Scope>, watcher: State<'_, Watcher>) -> Result<Option<Opened>, String> {
-    let Some(fp) = app.dialog().file().set_title("Abrir pasta").blocking_pick_folder() else { return Ok(None) };
+pub async fn pick_folder(
+    app: AppHandle,
+    scope: State<'_, Scope>,
+    watcher: State<'_, Watcher>,
+) -> Result<Option<Opened>, String> {
+    let Some(fp) = app
+        .dialog()
+        .file()
+        .set_title("Abrir pasta")
+        .blocking_pick_folder()
+    else {
+        return Ok(None);
+    };
     let p = fp.into_path().map_err(|e| e.to_string())?;
     open_path(&app, &scope, &watcher, p).map(Some)
 }
 
 #[tauri::command]
-pub async fn pick_file(app: AppHandle, scope: State<'_, Scope>, watcher: State<'_, Watcher>) -> Result<Option<Opened>, String> {
+pub async fn pick_file(
+    app: AppHandle,
+    scope: State<'_, Scope>,
+    watcher: State<'_, Watcher>,
+) -> Result<Option<Opened>, String> {
     let Some(fp) = app
         .dialog()
         .file()
@@ -306,7 +390,12 @@ pub async fn pick_save_path(
 }
 
 #[tauri::command(async)]
-pub fn open_recent(app: AppHandle, scope: State<'_, Scope>, watcher: State<'_, Watcher>, path: String) -> Result<Opened, String> {
+pub fn open_recent(
+    app: AppHandle,
+    scope: State<'_, Scope>,
+    watcher: State<'_, Watcher>,
+    path: String,
+) -> Result<Opened, String> {
     // only what the user opened before; anything else must go through a dialog
     let r = config::is_recent(&app, &path).ok_or("Isso não está na sua lista de recentes.")?;
     let p = PathBuf::from(&r.path);
@@ -344,17 +433,33 @@ pub struct DefaultWorkspace {
 
 /// %USERPROFILE%\Easy Markdown, opened at startup.
 #[tauri::command(async)]
-pub fn default_workspace(app: AppHandle, scope: State<'_, Scope>, watcher: State<'_, Watcher>) -> Result<DefaultWorkspace, String> {
-    let dir = app.path().home_dir().map_err(|e| e.to_string())?.join("Easy Markdown");
+pub fn default_workspace(
+    app: AppHandle,
+    scope: State<'_, Scope>,
+    watcher: State<'_, Watcher>,
+) -> Result<DefaultWorkspace, String> {
+    let dir = app
+        .path()
+        .home_dir()
+        .map_err(|e| e.to_string())?
+        .join("Easy Markdown");
     let welcome = seed_default(&dir).map_err(|e| err("criar", &dir, e))?;
     let root = open_path(&app, &scope, &watcher, dir)?.path;
-    let welcome = welcome.and_then(|w| w.file_name().map(|n| format!("{root}\\{}", n.to_string_lossy())));
+    let welcome = welcome.and_then(|w| {
+        w.file_name()
+            .map(|n| format!("{root}\\{}", n.to_string_lossy()))
+    });
     Ok(DefaultWorkspace { root, welcome })
 }
 
 /// For paths the user dropped on the window (already put in scope by the drop handler).
 #[tauri::command]
-pub fn activate_path(app: AppHandle, scope: State<'_, Scope>, watcher: State<'_, Watcher>, path: String) -> Result<Opened, String> {
+pub fn activate_path(
+    app: AppHandle,
+    scope: State<'_, Scope>,
+    watcher: State<'_, Watcher>,
+    path: String,
+) -> Result<Opened, String> {
     let p = scope.check(&path)?;
     activate(&app, &watcher, &p)
 }
@@ -370,7 +475,10 @@ mod tests {
         fs::write(&f, "old").unwrap();
         atomic_write(&f, b"new content").unwrap();
         assert_eq!(fs::read_to_string(&f).unwrap(), "new content");
-        let names: Vec<_> = fs::read_dir(d.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        let names: Vec<_> = fs::read_dir(d.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
         assert_eq!(names, vec![std::ffi::OsString::from("a.md")]);
     }
 
@@ -392,7 +500,13 @@ mod tests {
         fs::create_dir_all(r.join("Alpha")).unwrap();
         fs::create_dir_all(r.join(".git")).unwrap();
         fs::create_dir_all(r.join("node_modules")).unwrap();
-        for f in ["b.md", "A.markdown", "photo.png", ".hidden.md", "zeta/inner.md"] {
+        for f in [
+            "b.md",
+            "A.markdown",
+            "photo.png",
+            ".hidden.md",
+            "zeta/inner.md",
+        ] {
             fs::write(r.join(f), "x").unwrap();
         }
         let tree = list(r, 0, &mut 0).unwrap();
@@ -406,7 +520,11 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         fs::write(d.path().join("notes.md"), "x").unwrap();
         let s = Scope::default();
-        let root = s.allow_root(d.path()).unwrap().to_string_lossy().into_owned();
+        let root = s
+            .allow_root(d.path())
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
         (d, s, root)
     }
 
@@ -416,8 +534,16 @@ mod tests {
         assert!(Path::new(&create(&s, &root, "new.md", false).unwrap()).is_file());
         assert!(Path::new(&create(&s, &root, "Arquivo", true).unwrap()).is_dir());
         // NTFS is case-insensitive: NOTES.md is notes.md
-        for (name, folder) in [("notes.md", false), ("NOTES.md", false), ("Arquivo", true), ("new.md", true)] {
-            assert_eq!(create(&s, &root, name, folder).unwrap_err(), format!("\"{name}\" já existe aqui."));
+        for (name, folder) in [
+            ("notes.md", false),
+            ("NOTES.md", false),
+            ("Arquivo", true),
+            ("new.md", true),
+        ] {
+            assert_eq!(
+                create(&s, &root, name, folder).unwrap_err(),
+                format!("\"{name}\" já existe aqui.")
+            );
         }
     }
 
@@ -426,7 +552,10 @@ mod tests {
         let (d, s, root) = workspace();
         fs::write(d.path().join("other.md"), "y").unwrap();
         let notes = format!("{root}\\notes.md");
-        assert_eq!(rename(&s, &notes, "other.md").unwrap_err(), "\"other.md\" já existe aqui.");
+        assert_eq!(
+            rename(&s, &notes, "other.md").unwrap_err(),
+            "\"other.md\" já existe aqui."
+        );
         assert!(rename(&s, &notes, "..\\out.md").is_err());
         let renamed = rename(&s, &notes, "Notes.md").unwrap();
         assert!(renamed.ends_with("\\Notes.md"));
@@ -458,7 +587,10 @@ mod tests {
         let f = d.path().join("w.md");
         fs::write(&f, "a\r\nb\r\n").unwrap();
         let r = read_file(&f).unwrap();
-        assert_eq!((r.content.as_str(), r.line_ending, r.lossy, r.name.as_str()), ("a\nb\n", LineEnding::Crlf, false, "w.md"));
+        assert_eq!(
+            (r.content.as_str(), r.line_ending, r.lossy, r.name.as_str()),
+            ("a\nb\n", LineEnding::Crlf, false, "w.md")
+        );
         atomic_write(&f, &encode(&(r.content + "c\n"), r.line_ending)).unwrap();
         assert_eq!(fs::read(&f).unwrap(), b"a\r\nb\r\nc\r\n");
         fs::write(&f, b"Caf\xe9").unwrap();

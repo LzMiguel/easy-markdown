@@ -14,7 +14,11 @@ pub fn run() {
         .manage(Watcher::default())
         .setup(|app| {
             if cfg!(debug_assertions) {
-                app.handle().plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())?;
+                app.handle().plugin(
+                    tauri_plugin_log::Builder::default()
+                        .level(log::LevelFilter::Info)
+                        .build(),
+                )?;
             }
             Ok(())
         })
@@ -30,12 +34,23 @@ pub fn run() {
                         if !is_dir && !fs::is_markdown(p) {
                             return None;
                         }
-                        let c = if is_dir { scope.allow_root(p) } else { scope.allow_file(p) }.ok()?;
-                        Some(fs::Opened { path: c.to_string_lossy().into_owned(), is_dir })
+                        let c = if is_dir {
+                            scope.allow_root(p)
+                        } else {
+                            scope.allow_file(p)
+                        }
+                        .ok()?;
+                        Some(fs::Opened {
+                            path: c.to_string_lossy().into_owned(),
+                            is_dir,
+                        })
                     })
                     .collect();
                 let skipped = paths.len() - opened.len();
-                let _ = window.emit("paths-dropped", serde_json::json!({ "opened": opened, "skipped": skipped }));
+                let _ = window.emit(
+                    "paths-dropped",
+                    serde_json::json!({ "opened": opened, "skipped": skipped }),
+                );
             }
         })
         .invoke_handler(tauri::generate_handler![

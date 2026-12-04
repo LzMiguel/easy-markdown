@@ -63,7 +63,7 @@ Todos os componentes devem consumir variáveis semânticas (`--bg-primary`, `--t
 - **Ícones:** `@tabler/icons-react`, tamanho `16px` na toolbar/sidebar e `14px` na status bar, traço `1.75` (regra global `svg.tabler-icon` em `app.css`). Arquivos Markdown na árvore usam `IconMarkdown`.
 - **Tooltips:** Obrigatórios em todos os botões de ícone da toolbar, exibindo nome da ação + atalho (ex: `Negrito (Ctrl+B)`).
 - **Feedback de Salvamento:** Ponto ao lado do nome do arquivo quando houver alterações pendentes; some ao salvar. Hoje usa a cor do texto da barra, porque o âmbar (`--status-warning`) não atinge contraste 3:1 sobre as barras; revisar quando as barras mudarem de cor (§6).
-- **Estados Vazios:** Quando nenhuma pasta/arquivo estiver aberto, exibir tela inicial limpa com 3 ações diretas: _Novo Arquivo_, _Abrir Arquivo_, _Abrir Pasta_ + lista de recentes.
+- **Estados Vazios:** Quando nenhuma pasta/arquivo estiver aberto, exibir tela inicial limpa com 3 ações diretas: _Novo Arquivo_, _Abrir Arquivo_, _Abrir Pasta_ + lista de recentes. Na prática, a tela inicial só aparece se a pasta padrão (`%USERPROFILE%\Easy Markdown`) não puder ser aberta; com a pasta aberta e nenhum arquivo, o editor mostra "Escolha um arquivo à esquerda ou comece um novo."
 
 ## 6. Pendências Visuais (auditoria de 2026-12-03)
 

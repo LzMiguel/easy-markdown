@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-  easy_markdown_lib::run();
+    easy_markdown_lib::run();
 }

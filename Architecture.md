@@ -41,6 +41,7 @@ O **Easy Markdown** usa **Tauri v2**: duas camadas que se comunicam por IPC (com
 - **Ícones:** `@tabler/icons-react` (traço 1.75).
 - **Fonte:** JetBrains Mono empacotada (`@fontsource-variable/jetbrains-mono`) na interface e no editor; preview em fonte proporcional.
 - **Idioma da interface:** português do Brasil.
+- **Lint:** oxlint (`npm run lint`, regras em `.oxlintrc.json`). As regras de React Compiler (`react/refs`, `react/immutability`, `react/set-state-in-effect`) ficam desligadas: o projeto não usa o compilador e guarda o valor mais recente em refs de propósito.
 
 _Planejado (Fase 1.5):_ `unified`/`remark`/`rehype` com `rehype-sanitize`, KaTeX, Mermaid e realce de código (etapas 1–3); Zustand (etapa 4); Tailwind CSS v4 com os tokens do `Design-System.md` (etapa 5).
 
@@ -50,6 +51,8 @@ _Planejado (Fase 1.5):_ `unified`/`remark`/`rehype` com `rehype-sanitize`, KaTeX
 - **Target:** `x86_64-pc-windows-msvc` (Windows 10/11).
 - **Plugins:** `tauri-plugin-dialog` (diálogos nativos, chamados só pelo Rust), `tauri-plugin-shell` (sidecars), `tauri-plugin-log` (só em debug).
 - **Crates:** `serde`, `serde_json`, `tokio`, `notify-debouncer-mini` (watcher), `trash` (Lixeira), `dunce` (caminhos canônicos sem `\\?\`).
+- **Qualidade:** `npm run cargo:test` roda `cargo fmt`, `cargo clippy --all-targets -- -D warnings` e `cargo test`.
+- **Pasta padrão:** `%USERPROFILE%\Easy Markdown`, aberta ao iniciar. Na primeira vez é criada com `Bem-vindo.md` e `Como usar.md`, embutidas no binário a partir de `src-tauri/welcome/` (`include_str!`). Se a pasta já existe, nada é recriado.
 - **Configuração:** JSON próprio em `%APPDATA%\dev.easymarkdown.desktop\config.json`, gravado de forma atômica. O layout da interface fica no `localStorage`.
 
 ### Sidecars de exportação
@@ -78,6 +81,7 @@ easy-markdown/
 └── src-tauri/
     ├── tauri.conf.json           # CSP, asset protocol, sidecars, instaladores NSIS/MSI
     ├── capabilities/default.json # só core:default + window:allow-destroy
+    ├── welcome/                  # notas de boas-vindas da pasta padrão
     └── src/
         ├── lib.rs                # registro de commands, estado e drag-and-drop
         ├── commands/             # fs.rs, export.rs, config.rs
@@ -103,6 +107,7 @@ Todo comando retorna `Result<T, String>` com mensagem em português pronta para 
 | `pick_save_path(suggestedName)` | caminho \| `null` | "Salvar como": idem. |
 | `open_recent(path)` / `activate_path(path)` | `Opened` | Reabre um recente / ativa um item arrastado para a janela. |
 | `recent_list()` | `Recent[]` | Só os que ainda existem. |
+| `default_workspace()` | `{ root, welcome \| null }` | Cria `%USERPROFILE%\Easy Markdown` se não existir, põe no escopo, observa e vai para Recentes. `welcome` só vem na criação, para abrir o `Bem-vindo.md` uma vez. |
 | `export_document(content, format, suggestedName, sourcePath)` | caminho \| `null` | `format`: `html \| pdf \| docx`; tempo limite de 120 s. |
 
 Eventos do backend: `fs-changed` (caminhos alterados; lista vazia = "pode ter mudado tudo") e `paths-dropped` (itens soltos na janela, já no escopo).
@@ -110,10 +115,11 @@ Eventos do backend: `fs-changed` (caminhos alterados; lista vazia = "pode ter mu
 ## 5. Decisões Técnicas
 
 - **Escrita atômica:** temporário oculto na mesma pasta, `sync_all`, `rename` por cima do original.
-- **Escopo de caminhos:** o webview não tem permissão de `fs`, `dialog` nem `shell`. Só ficam acessíveis caminhos que vieram de diálogo nativo, Recentes ou arrastar. O asset protocol libera, só para imagens, as pastas abertas.
+- **Escopo de caminhos:** o webview não tem permissão de `fs`, `dialog` nem `shell`. Só ficam acessíveis caminhos que vieram de diálogo nativo, Recentes, arrastar ou a pasta padrão. O asset protocol libera, só para imagens, as pastas abertas.
 - **Conflitos externos:** antes de gravar, o app compara o mtime. O watcher (debounce de 300 ms) recarrega sem edições pendentes ou pergunta com edições. O próprio save não relê a árvore.
 - **Codificação:** arquivos não UTF-8 abrem com aviso e não entram no salvamento automático. CRLF é preservado ao gravar.
 - **Preview por blocos:** cada bloco de nível superior é renderizado e sanitizado uma vez (cache por HTML); `Preview.tsx` troca só os blocos que mudaram no DOM. Meta: digitar sem travar em 50.000 palavras (conferir manualmente).
 - **Scroll sincronizado:** cada bloco recebe `data-line` (linha absoluta) e os elementos internos `data-rel` (linha relativa); a posição é interpolada entre âncoras, com cache até o conteúdo ou a altura mudar.
-- **Uma pergunta por vez:** um diálogo novo cancela o anterior, e os atalhos ficam bloqueados enquanto há diálogo aberto. Assim ninguém fica esperando uma resposta que não vem.
+- **Uma pergunta por vez:** um diálogo novo cancela o anterior, e os atalhos ficam bloqueados enquanto há diálogo aberto. Assim ninguém fica esperando uma resposta que não vem. O foco inicial é posto depois do `showModal()`: "Cancelar" em ações destrutivas, o botão de confirmar nas demais.
+- **Foco e teclado:** as teclas da árvore agem sobre o item que tem o foco (`e.target`), não sobre o estado do React, que pode estar uma renderização atrasado. "Novo arquivo" foca o editor num efeito depois da renderização que o monta.
 - **Desacoplamento:** componentes React nunca importam `@tauri-apps/api`; tudo passa por `src/services/`.
