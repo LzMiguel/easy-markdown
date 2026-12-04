@@ -1,6 +1,6 @@
 // Typed clients for the Rust file-system commands (src-tauri/src/commands/fs.rs, config.rs).
 // Components never import @tauri-apps/api: everything goes through src/services/.
-import { invoke } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 
 export type FileNode = { name: string; path: string; isDir: boolean; children: FileNode[] };
 export type LineEnding = 'lf' | 'crlf';
@@ -38,6 +38,8 @@ export const pickSavePath = (suggestedName: string) => invoke<string | null>('pi
 export const openRecent = (path: string) => invoke<Opened>('open_recent', { path });
 export const activatePath = (path: string) => invoke<Opened>('activate_path', { path });
 export const recentList = () => invoke<Recent[]>('recent_list');
+/** URL the preview can load a local file from (asset protocol; the backend allows only opened folders). */
+export const fileUrl = (path: string) => convertFileSrc(path);
 
 // ---- path helpers (Windows paths from the backend) ----
 export const basename = (p: string) => p.slice(Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')) + 1);

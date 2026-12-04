@@ -1,7 +1,5 @@
 import { useEffect, useRef, type ComponentType } from 'react';
-import {
-  ArrowLeft, FileCode, FileDown, FilePlus, FileText, FileType, FolderOpen, ListTree, Monitor, Moon, Printer, Save, SaveAll, Sun, Timer, X,
-} from 'lucide-react';
+import { IconArrowLeft, IconClock, IconDeviceDesktop, IconDeviceFloppy, IconFileDownload, IconFileExport, IconFilePlus, IconFileText, IconFileTypeDocx, IconFileTypeHtml, IconFileTypePdf, IconFolderOpen, IconListTree, IconMoon, IconPrinter, IconSun, IconX } from '@tabler/icons-react';
 import type { Heading } from '../markdown';
 import type { ExportFormat } from '../services/export';
 import { IconButton } from './ui';
@@ -22,8 +20,9 @@ function Row({ icon: Icon, title, sub, kbd, disabled, onClick }: {
   );
 }
 
+const THEME_NAME: Record<Theme, string> = { system: 'Sistema', light: 'Claro', dark: 'Escuro' };
 const THEME_NEXT: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' };
-const THEME_ICON = { system: Monitor, light: Sun, dark: Moon };
+const THEME_ICON = { system: IconDeviceDesktop, light: IconSun, dark: IconMoon };
 
 export function Menu(props: {
   view: MenuView;
@@ -48,47 +47,47 @@ export function Menu(props: {
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => { body.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus(); }, [props.view]);
 
-  const back = <Row icon={ArrowLeft} title="Back" onClick={() => props.setView('main')} />;
-  const titles: Record<MenuView, string> = { main: 'Menu', export: 'Export', toc: 'Outline' };
+  const back = <Row icon={IconArrowLeft} title="Voltar" onClick={() => props.setView('main')} />;
+  const titles: Record<MenuView, string> = { main: 'Menu', export: 'Exportar', toc: 'Sumário' };
   const busy = props.exporting !== null;
 
   return (
     <aside className="slide menu" aria-label="Menu">
       <div className="slide-hd">
         <span className="slide-title">{titles[props.view]}</span>
-        <IconButton variant="panel" icon={X} label="Close menu" className="close" tipSide="left" onClick={props.onClose} />
+        <IconButton variant="panel" icon={IconX} label="Fechar menu" className="close" tipSide="left" onClick={props.onClose} />
       </div>
       <div className="slide-body" ref={body}>
         {props.view === 'main' && (
           <>
-            <Row icon={FilePlus} title="New file" kbd="Ctrl+N" onClick={props.onNew} />
-            <Row icon={FileText} title="Open file…" kbd="Ctrl+O" onClick={props.onOpenFile} />
-            <Row icon={FolderOpen} title="Open folder…" onClick={props.onOpenFolder} />
-            <Row icon={Save} title="Save" kbd="Ctrl+S" disabled={!props.hasDoc} onClick={props.onSave} />
-            <Row icon={SaveAll} title="Save as…" disabled={!props.hasDoc} onClick={props.onSaveAs} />
+            <Row icon={IconFilePlus} title="Novo arquivo" kbd="Ctrl+N" onClick={props.onNew} />
+            <Row icon={IconFileText} title="Abrir arquivo…" kbd="Ctrl+O" onClick={props.onOpenFile} />
+            <Row icon={IconFolderOpen} title="Abrir pasta…" onClick={props.onOpenFolder} />
+            <Row icon={IconDeviceFloppy} title="Salvar" kbd="Ctrl+S" disabled={!props.hasDoc} onClick={props.onSave} />
+            <Row icon={IconFileExport} title="Salvar como…" disabled={!props.hasDoc} onClick={props.onSaveAs} />
             <div className="div" />
-            <Row icon={FileDown} title="Export" sub="HTML, PDF or Word, offline." disabled={!props.hasDoc} onClick={() => props.setView('export')} />
-            <Row icon={ListTree} title="Outline" sub="Jump to a heading." disabled={!props.hasDoc} onClick={() => props.setView('toc')} />
-            <Row icon={Printer} title="Print" disabled={!props.hasDoc} onClick={props.onPrint} />
+            <Row icon={IconFileDownload} title="Exportar" sub="HTML, PDF ou Word, offline." disabled={!props.hasDoc} onClick={() => props.setView('export')} />
+            <Row icon={IconListTree} title="Sumário" sub="Ir para um título." disabled={!props.hasDoc} onClick={() => props.setView('toc')} />
+            <Row icon={IconPrinter} title="Imprimir" disabled={!props.hasDoc} onClick={props.onPrint} />
             <div className="div" />
-            <Row icon={THEME_ICON[props.theme]} title={`Theme: ${props.theme[0].toUpperCase() + props.theme.slice(1)}`} sub="Click to switch." onClick={() => props.onTheme(THEME_NEXT[props.theme])} />
-            <Row icon={Timer} title={`Auto-save: ${props.autosave ? 'On' : 'Off'}`} sub={props.autosave ? 'Saves a second after you stop typing.' : 'Save with Ctrl+S.'} onClick={() => props.onAutosave(!props.autosave)} />
+            <Row icon={THEME_ICON[props.theme]} title={`Tema: ${THEME_NAME[props.theme]}`} sub="Clique para trocar." onClick={() => props.onTheme(THEME_NEXT[props.theme])} />
+            <Row icon={IconClock} title={`Salvamento automático: ${props.autosave ? 'Ligado' : 'Desligado'}`} sub={props.autosave ? 'Salva um segundo depois que você para de digitar.' : 'Salve com Ctrl+S.'} onClick={() => props.onAutosave(!props.autosave)} />
           </>
         )}
         {props.view === 'export' && (
           <>
             {back}
-            <Row icon={FileCode} title={props.exporting === 'html' ? 'Exporting…' : 'HTML page'} sub="One file, styles and images inside." disabled={busy} onClick={() => props.onExport('html')} />
-            <Row icon={FileType} title={props.exporting === 'pdf' ? 'Exporting…' : 'PDF'} sub="Typeset with Typst." disabled={busy} onClick={() => props.onExport('pdf')} />
-            <Row icon={FileText} title={props.exporting === 'docx' ? 'Exporting…' : 'Word (.docx)'} sub="Headings, lists, tables and code keep their styles." disabled={busy} onClick={() => props.onExport('docx')} />
-            <p className="empty-note">Diagrams (```mermaid) are exported as code.</p>
+            <Row icon={IconFileTypeHtml} title={props.exporting === 'html' ? 'Exportando…' : 'Página HTML'} sub="Um arquivo só, com estilos e imagens dentro." disabled={busy} onClick={() => props.onExport('html')} />
+            <Row icon={IconFileTypePdf} title={props.exporting === 'pdf' ? 'Exportando…' : 'PDF'} sub="Diagramado com Typst." disabled={busy} onClick={() => props.onExport('pdf')} />
+            <Row icon={IconFileTypeDocx} title={props.exporting === 'docx' ? 'Exportando…' : 'Word (.docx)'} sub="Títulos, listas, tabelas e código mantêm seus estilos." disabled={busy} onClick={() => props.onExport('docx')} />
+            <p className="empty-note">Diagramas (```mermaid) são exportados como código.</p>
           </>
         )}
         {props.view === 'toc' && (
           <>
             {back}
-            {props.headings.length === 0 && <p className="empty-note">No headings in this file yet. Start a line with # to add one.</p>}
-            <nav aria-label="Outline">
+            {props.headings.length === 0 && <p className="empty-note">Ainda não há títulos neste arquivo. Comece uma linha com # para criar um.</p>}
+            <nav aria-label="Sumário">
               {props.headings.map((h) => (
                 <button
                   type="button"
@@ -97,7 +96,7 @@ export function Menu(props: {
                   style={{ paddingLeft: `calc(var(--space-4) + ${h.level - 1} * var(--space-3))` }}
                   onClick={() => props.onHeading(h.line)}
                 >
-                  {h.text || '(empty heading)'}
+                  {h.text || '(título vazio)'}
                 </button>
               ))}
             </nav>

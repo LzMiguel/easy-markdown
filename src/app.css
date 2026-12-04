@@ -3,6 +3,8 @@
 html, body, #root { height: 100%; margin: 0; }
 body { font: var(--text-sm); color: var(--c-text); background: var(--c-bg); overflow: hidden; }
 button, input { font: inherit; color: inherit; }
+svg.tabler-icon { stroke-width: 1.75; } /* Design-System.md §5; Tabler draws 2 by default */
+.statusbar, .recent-dir { font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
@@ -131,11 +133,6 @@ button, input { font: inherit; color: inherit; }
 .mr small { display: block; font: var(--text-xs); font-weight: 400; color: var(--c-text-muted); }
 .mr .badge { margin-left: auto; font: var(--text-xs); background: var(--c-panel-strong); border-radius: var(--radius-pill); padding: 0 7px; }
 .div { height: 1px; background: var(--c-border); margin: var(--space-2) var(--space-4); }
-.banner {
-  background: var(--c-warning-bg); color: var(--c-warning-text); font: var(--text-xs);
-  padding: var(--space-3) var(--space-4); display: flex; gap: var(--space-2); align-items: flex-start;
-}
-.banner svg { flex: none; }
 .link { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .empty-note { color: var(--c-text-muted); padding: var(--space-2) var(--space-4); margin: 0; }
 .empty-note.center { text-align: center; padding-top: var(--space-7); font: var(--text-base); }
@@ -203,6 +200,8 @@ button, input { font: inherit; color: inherit; }
 .md th { background: var(--c-panel); }
 .md .task-list-item { list-style: none; }
 .md .task-list-item input { margin: 0 var(--space-2) 0 calc(-1 * var(--space-5)); }
+/* the document reads in a proportional face; only code stays mono (after the font shorthands above) */
+.md, .md :is(h1, h2, h3) { font-family: var(--font-sans); }
 
 /* ---------- narrow ---------- */
 @media (max-width: 760px) {
@@ -212,6 +211,7 @@ button, input { font: inherit; color: inherit; }
 
 /* ---------- print: only the rendered document ---------- */
 @media print {
+  :root, :root[data-theme] { color-scheme: light; } /* paper is white: print with the light colours */
   body { overflow: visible; background: #fff; }
   .app { display: block; height: auto; }
   .navbar, .buttonbar, .statusbar, .slide, .scrim, .toast, .pane-editor, .exit-focus { display: none !important; }

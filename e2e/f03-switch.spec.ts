@@ -24,14 +24,14 @@ test.describe('F03 switch to another file', () => {
     await setAutosave(page, false);
     await typeAtEnd(page, 'pending');
     await item(page, 'Welcome.md').click();
-    const dialog = page.getByRole('dialog', { name: /Save changes to "todo.md"/ });
+    const dialog = page.getByRole('dialog', { name: /Salvar alterações em "todo.md"/ });
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await dialog.getByRole('button', { name: 'Cancelar' }).click();
     await expect(item(page, 'todo.md')).toHaveAttribute('aria-current', 'page');
     await expect(editor(page)).toContainText('pending');
 
     await item(page, 'Welcome.md').click();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(item(page, 'Welcome.md')).toHaveAttribute('aria-current', 'page');
     expect(await fileText(page, `${NOTES}\\todo.md`)).toContain('pending');
   });
@@ -42,7 +42,7 @@ test.describe('F03 switch to another file', () => {
     await setAutosave(page, false);
     await typeAtEnd(page, 'throwaway');
     await item(page, 'Welcome.md').click();
-    await page.getByRole('button', { name: "Don't save" }).click();
+    await page.getByRole('button', { name: 'Não salvar' }).click();
     await expect(item(page, 'Welcome.md')).toHaveAttribute('aria-current', 'page');
     expect(await fileText(page, `${NOTES}\\todo.md`)).not.toContain('throwaway');
   });

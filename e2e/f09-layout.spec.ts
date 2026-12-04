@@ -4,29 +4,29 @@ test.describe('F09 change the layout', () => {
   test('F09-H1 reader mode hides the editor; the toggle stays reachable', async ({ page }) => {
     await openNotes(page);
     await openFile(page, 'Welcome.md');
-    await page.getByRole('button', { name: 'Reader mode' }).click();
+    await page.getByRole('button', { name: 'Modo leitura' }).click();
     await expect(editor(page)).toBeHidden();
     await expect(preview(page).getByRole('heading', { name: 'Welcome' })).toBeVisible();
-    await page.getByRole('button', { name: 'Reader mode' }).click();
+    await page.getByRole('button', { name: 'Modo leitura' }).click();
     await expect(editor(page)).toBeVisible();
   });
 
   test('F09-E1 focus mode, Esc leaves', async ({ page }) => {
     await openNotes(page);
     await openFile(page, 'Welcome.md');
-    await page.getByRole('button', { name: 'Focus mode' }).click();
+    await page.getByRole('button', { name: 'Modo foco' }).click();
     await expect(page.getByRole('tree')).toBeHidden();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: 'Focus mode' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Modo foco' })).toBeVisible();
   });
 
   test('F09-E2 the layout is remembered after a reload', async ({ page }) => {
     await openNotes(page);
     await openFile(page, 'Welcome.md');
-    await page.getByRole('button', { name: 'Status bar' }).click();
+    await page.getByRole('button', { name: 'Barra de status' }).click();
     await page.reload();
     await page.getByRole('button', { name: /^notes/ }).click();
-    await expect(page.getByRole('button', { name: 'Status bar' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('button', { name: 'Barra de status' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   // the window's minimum width is 720 px; narrow mode starts at 760 px

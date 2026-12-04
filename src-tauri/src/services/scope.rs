@@ -12,7 +12,7 @@ pub struct Scope {
 }
 
 fn canonical(p: &Path) -> Result<PathBuf, String> {
-    dunce::canonicalize(p).map_err(|e| format!("Can't find \"{}\": {e}", p.display()))
+    dunce::canonicalize(p).map_err(|e| format!("Não foi possível encontrar \"{}\": {e}", p.display()))
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -49,7 +49,7 @@ impl Scope {
         if self.allowed(&c) {
             Ok(c)
         } else {
-            Err(format!("\"{}\" is outside the folders you opened.", c.display()))
+            Err(format!("\"{}\" está fora das pastas que você abriu.", c.display()))
         }
     }
 
@@ -58,11 +58,11 @@ impl Scope {
         validate_name(name)?;
         let d = self.check(dir)?;
         if !d.is_dir() {
-            return Err(format!("\"{}\" is not a folder.", d.display()));
+            return Err(format!("\"{}\" não é uma pasta.", d.display()));
         }
         // a new item must sit inside an opened folder, not just next to an opened file
         if !lock(&self.roots).iter().any(|r| d.starts_with(r)) {
-            return Err("Open a folder to create files in it.".into());
+            return Err("Abra uma pasta para criar arquivos nela.".into());
         }
         Ok(d.join(name))
     }
@@ -77,25 +77,25 @@ const RESERVED: [&str; 22] = [
 pub fn validate_name(name: &str) -> Result<(), String> {
     let n = name.trim();
     if n.is_empty() {
-        return Err("A name can't be empty.".into());
+        return Err("O nome não pode ficar vazio.".into());
     }
     if n != name {
-        return Err("A name can't start or end with a space.".into());
+        return Err("O nome não pode começar nem terminar com espaço.".into());
     }
     if n.ends_with('.') {
-        return Err("A name can't end with a dot.".into());
+        return Err("O nome não pode terminar com ponto.".into());
     }
     if let Some(c) = n.chars().find(|c| matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || (*c as u32) < 32) {
-        return Err(format!("A name can't contain \"{c}\"."));
+        return Err(format!("O nome não pode conter \"{c}\"."));
     }
     let stem = n.split('.').next().unwrap_or("").to_ascii_uppercase();
     if RESERVED.contains(&stem.as_str()) {
-        return Err(format!("\"{n}\" is reserved by Windows."));
+        return Err(format!("\"{n}\" é um nome reservado do Windows."));
     }
     let mut comps = Path::new(n).components();
     match (comps.next(), comps.next()) {
         (Some(Component::Normal(_)), None) => Ok(()),
-        _ => Err(format!("\"{n}\" is not a valid name.")),
+        _ => Err(format!("\"{n}\" não é um nome válido.")),
     }
 }
 

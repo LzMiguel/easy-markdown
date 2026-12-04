@@ -29,12 +29,12 @@ impl Watcher {
             };
             let _ = app.emit("fs-changed", paths);
         })
-        .map_err(|e| format!("Can't watch for changes: {e}"))?;
+        .map_err(|e| format!("Não foi possível observar alterações: {e}"))?;
         let mode = if recursive { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
         debouncer
             .watcher()
             .watch(path, mode)
-            .map_err(|e| format!("Can't watch \"{}\": {e}", path.display()))?;
+            .map_err(|e| format!("Não foi possível observar \"{}\": {e}", path.display()))?;
         *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(debouncer);
         Ok(())
     }

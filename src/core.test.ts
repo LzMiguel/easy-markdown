@@ -15,7 +15,7 @@ describe('format', () => {
     expect(fmt('a word b', 2, 6, 'bold')).toEqual({ out: 'a **word** b', sel: 'word' });
     expect(fmt('a **word** b', 4, 8, 'bold')).toEqual({ out: 'a word b', sel: 'word' });
     expect(fmt('a **word** b', 2, 10, 'bold')).toEqual({ out: 'a word b', sel: 'word' });
-    expect(fmt('ab', 1, 1, 'italic')).toEqual({ out: 'a_italic text_b', sel: 'italic text' });
+    expect(fmt('ab', 1, 1, 'italic')).toEqual({ out: 'a_texto em itálico_b', sel: 'texto em itálico' });
   });
   it('turns a multi-line selection into a fenced code block', () => {
     expect(fmt('x\ny', 0, 3, 'code').out).toBe('```\nx\ny\n```');
@@ -31,9 +31,9 @@ describe('format', () => {
   });
   it('builds links and tables with the useful part selected', () => {
     expect(fmt('see docs', 4, 8, 'link')).toEqual({ out: 'see [docs](https://)', sel: 'https://' });
-    expect(fmt('', 0, 0, 'image')).toEqual({ out: '![image description](https://)', sel: 'image description' });
-    expect(fmt('text', 4, 4, 'table').sel).toBe('Column');
-    expect(fmt('text', 4, 4, 'table').out.startsWith('text\n\n| Column')).toBe(true);
+    expect(fmt('', 0, 0, 'image')).toEqual({ out: '![descrição da imagem](https://)', sel: 'descrição da imagem' });
+    expect(fmt('text', 4, 4, 'table').sel).toBe('Coluna');
+    expect(fmt('text', 4, 4, 'table').out.startsWith('text\n\n| Coluna')).toBe(true);
   });
 });
 
@@ -50,6 +50,15 @@ describe('markdown', () => {
   });
   it('makes links open in a new tab', () => {
     expect(html('[x](https://example.com)')).toContain('target="_blank"');
+  });
+  it("points relative and C:\\ images at the open file's folder, and leaves web images alone", () => {
+    const asset = (p: string) => `http://asset.localhost/${encodeURIComponent(p)}`; // what Tauri gives on Windows
+    Object.assign(window, { __TAURI_INTERNALS__: { convertFileSrc: asset } });
+    const out = renderBlocks('![a](img/a%20b.png) ![b](https://x.com/b.png) ![c](C:/c.png)', 'C:\\notes').map((b) => b.html).join('');
+    expect(out).toContain(`src="${asset('C:\\notes\\img\\a b.png')}"`);
+    expect(out).toContain('src="https://x.com/b.png"');
+    expect(out).toContain(`src="${asset('C:/c.png')}"`);
+    expect(html('![a](img/a.png)')).toContain('src="img/a.png"'); // untitled document: nothing to resolve against
   });
   it("keeps a block's HTML when only its position changes, so it is not sanitized again", () => {
     const before = renderBlocks('para\n\n- one\n- two\n');

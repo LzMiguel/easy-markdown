@@ -1,117 +1,120 @@
 # Architecture
 
+Este documento descreve o **estado atual** do código. O que ainda é plano da Fase 1.5 aparece marcado como _planejado_, com a etapa correspondente do `PRD.md`.
+
 ## 1. Visão Arquitetural
 
-O **Easy Markdown** utiliza a arquitetura **Tauri v2**, separando a aplicação em duas camadas bem definidas que se comunicam via IPC (Commands e Events):
+O **Easy Markdown** usa **Tauri v2**: duas camadas que se comunicam por IPC (commands e events).
 
-1. **Core / Backend (Rust):** Acesso ao sistema de arquivos do Windows, file watcher, persistência de preferências, gerenciamento de processos _sidecar_ (Pandoc e Typst) e, na Fase 2, OAuth/sync com Google Drive.
-2. **Frontend / UI (React + TypeScript):** Interface de usuário, editor CodeMirror 6, parser/renderer de preview Markdown, sincronização de scroll e gerenciamento de estado da sessão.
+1. **Backend (Rust):** sistema de arquivos do Windows, escopo de caminhos permitidos, file watcher, recentes, exportação pelos sidecars Pandoc e Typst.
+2. **Frontend (React + TypeScript):** interface, editor CodeMirror 6, renderização e sanitização do preview, scroll sincronizado, estado da sessão.
 
 ```text
 ┌────────────────────────────────────────────────────────────────┐
 │                  Frontend (WebView2 - Windows)                 │
-│  React 19 + TypeScript + Vite + Tailwind CSS v4 + Zustand      │
-│  ├── CodeMirror 6 (Editor Markdown)                            │
-│  ├── Unified / Remark / Rehype + KaTeX + Mermaid (Preview)     │
-│  └── Tauri IPC Client (@tauri-apps/api)                        │
+│  React 19 + TypeScript strict + Vite                           │
+│  ├── CodeMirror 6 (editor Markdown)                            │
+│  ├── markdown-it + DOMPurify (preview por blocos)              │
+│  └── src/services/ (clientes IPC tipados)                      │
 └──────────────────────────────┬─────────────────────────────────┘
                                │ Tauri IPC (invoke / listen)
 ┌──────────────────────────────▼─────────────────────────────────┐
 │                    Backend (Rust - Tauri v2)                   │
-│  ├── fs_service (Leitura/Escrita, Árvore de pastas, Watcher)   │
-│  ├── export_service (Sidecars: Pandoc + Typst)                 │
-│  ├── config_service (Settings JSON em %APPDATA%)               │
-│  └── [Fase 2] gdrive_service (OAuth2 + Sync Engine)            │
+│  ├── commands/fs.rs      leitura, escrita atômica, árvore,     │
+│  │                       diálogos, recentes, Lixeira           │
+│  ├── commands/export.rs  Pandoc + Typst (sidecars)             │
+│  ├── commands/config.rs  recentes em %APPDATA%\...\config.json │
+│  ├── services/scope.rs   caminhos que o frontend pode tocar    │
+│  └── services/watcher.rs mudanças externas (notify)            │
 └────────────────────────────────────────────────────────────────┘
 ```
 
-## 2. Stack Tecnológica Travada
+## 2. Stack
 
 ### Frontend
 
-- **Framework:** React 19 + TypeScript (strict mode)
-- **Build Tool:** Vite
-- **Estilização:** Tailwind CSS v4 (CSS-first config com variáveis CSS para temas)
-- **Editor:** CodeMirror 6 (`@codemirror/state`, `@codemirror/view`, `@codemirror/lang-markdown`, `@codemirror/language-data`)
-- **Preview Markdown:** `unified`, `remark-parse`, `remark-gfm`, `remark-math`, `remark-rehype`, `rehype-katex`, `rehype-highlight`, `rehype-sanitize`, `rehype-stringify` + `mermaid`
-- **Gerenciamento de Estado:** Zustand (estado leve para workspace, abas/arquivo ativo, layout e configurações)
-- **Ícones:** `lucide-react`
+- **Framework:** React 19 + TypeScript (strict, zero `any`), Vite.
+- **Editor:** CodeMirror 6 (`@codemirror/state`, `view`, `commands`, `language`, `lang-markdown`).
+- **Preview:** `markdown-it` + `markdown-it-task-lists`, sanitizado com `DOMPurify`.
+- **Estado:** `useState` + refs em `App.tsx`.
+- **Estilo:** CSS puro com variáveis em `src/tokens.css` (`--c-*`, cada cor em `light-dark()`), regras em `src/app.css`.
+- **Ícones:** `@tabler/icons-react` (traço 1.75).
+- **Fonte:** JetBrains Mono empacotada (`@fontsource-variable/jetbrains-mono`) na interface e no editor; preview em fonte proporcional.
+- **Idioma da interface:** português do Brasil.
+
+_Planejado (Fase 1.5):_ `unified`/`remark`/`rehype` com `rehype-sanitize`, KaTeX, Mermaid e realce de código (etapas 1–3); Zustand (etapa 4); Tailwind CSS v4 com os tokens do `Design-System.md` (etapa 5).
 
 ### Backend (Rust / Tauri v2)
 
-- **Runtime:** Tauri v2 (estável)
-- **Target:** `x86_64-pc-windows-msvc` (Windows 10/11)
-- **Plugins Tauri Oficiais:**
-  - `tauri-plugin-dialog` (abrir pasta, abrir/salvar arquivo)
-  - `tauri-plugin-fs` (operações auxiliares seguras)
-  - `tauri-plugin-shell` (execução dos sidecars Pandoc e Typst)
-  - `tauri-plugin-store` (preferências do usuário e histórico de recentes)
-- **Crates Rust:** `serde`, `serde_json`, `tokio`, `notify` (file watcher), `trash` (exclusão segura para a lixeira do Windows)
+- **Runtime:** Tauri v2 com a feature `protocol-asset` (imagens locais no preview).
+- **Target:** `x86_64-pc-windows-msvc` (Windows 10/11).
+- **Plugins:** `tauri-plugin-dialog` (diálogos nativos, chamados só pelo Rust), `tauri-plugin-shell` (sidecars), `tauri-plugin-log` (só em debug).
+- **Crates:** `serde`, `serde_json`, `tokio`, `notify-debouncer-mini` (watcher), `trash` (Lixeira), `dunce` (caminhos canônicos sem `\\?\`).
+- **Configuração:** JSON próprio em `%APPDATA%\dev.easymarkdown.desktop\config.json`, gravado de forma atômica. O layout da interface fica no `localStorage`.
 
-### Sidecars de Exportação (Alta Fidelidade)
+### Sidecars de exportação
 
-Localizados em `src-tauri/binaries/` seguindo a convenção de triple do Tauri (`-x86_64-pc-windows-msvc.exe`):
+Em `src-tauri/binaries/` com o sufixo de triple do Tauri, baixados por `scripts/fetch-sidecars.ps1` (fora do git):
 
-- `pandoc-x86_64-pc-windows-msvc.exe` -> Conversão para `.docx` e `.html` standalone.
-- `typst-x86_64-pc-windows-msvc.exe` -> Motor de PDF invocado pelo Pandoc (`--pdf-engine=typst`) ou diretamente para PDFs rápidos e fiéis.
+- `pandoc-x86_64-pc-windows-msvc.exe` (Pandoc 3.14): HTML autocontido e `.docx`; no PDF, converte para Typst.
+- `typst-x86_64-pc-windows-msvc.exe` (Typst 0.15.1): compila o PDF. O `--pdf-engine` do Pandoc não aceita um binário com outro nome, por isso são dois passos.
 
-## 3. Estrutura de Pastas do Repositório
+## 3. Estrutura de Pastas
 
 ```text
 easy-markdown/
-├── AGENTS.md
-├── CLAUDE.md
-├── PRD.md
-├── Architecture.md
-├── Design-System.md
-├── package.json
-├── vite.config.ts
-├── tsconfig.json
-├── src/                          # Frontend (React + TS)
-│   ├── main.tsx
-│   ├── App.tsx
-│   ├── styles/
-│   │   ├── globals.css           # Tailwind v4 + Tokens do Design System
-│   │   └── themes/               # Variáveis Light / Dark (Fase 3: custom)
-│   ├── components/
-│   │   ├── layout/               # Titlebar, Sidebar, StatusBar, SplitPane
-│   │   ├── editor/               # CodeMirrorEditor, Toolbar
-│   │   ├── preview/              # MarkdownPreview, SyncScroll
-│   │   └── modals/               # ExportModal, SettingsModal
-│   ├── hooks/                    # useFileSystem, useAutoSave, useScrollSync
-│   ├── services/                 # Wrappers tipados para Tauri invoke()
-│   ├── store/                    # Zustand stores (editorStore, workspaceStore, uiStore)
-│   └── types/                    # Interfaces TypeScript compartilhadas
-└── src-tauri/                    # Backend (Rust + Tauri v2)
-    ├── Cargo.toml
-    ├── tauri.conf.json
-    ├── capabilities/
-    │   └── default.json          # Permissões granulares Tauri v2
-    ├── binaries/                 # Sidecars Windows (Pandoc, Typst)
+├── AGENTS.md, CLAUDE.md          # regras para agentes de IA
+├── PRD.md, Architecture.md, Design-System.md
+├── scripts/fetch-sidecars.ps1    # baixa Pandoc e Typst
+├── e2e/                          # Playwright + backend falso (fake-tauri.js)
+├── src/
+│   ├── main.tsx, App.tsx         # App.tsx concentra estado, IO e layout
+│   ├── tokens.css, app.css
+│   ├── markdown.ts               # renderização por blocos + sanitização + imagens locais
+│   ├── format.ts                 # comandos de formatação (funções puras)
+│   ├── scrollSync.ts             # âncoras linha ↔ pixel
+│   ├── core.test.ts              # testes Vitest
+│   ├── components/               # Editor, Preview, Explorer, NavBar, Menu, StartScreen, ui
+│   └── services/                 # fs.ts, export.ts, events.ts (únicos que importam @tauri-apps/api)
+└── src-tauri/
+    ├── tauri.conf.json           # CSP, asset protocol, sidecars, instaladores NSIS/MSI
+    ├── capabilities/default.json # só core:default + window:allow-destroy
     └── src/
-        ├── main.rs
-        ├── lib.rs                # Registro de commands e plugins
-        ├── commands/
-        │   ├── fs.rs             # Operações de arquivo e árvore de diretórios
-        │   ├── export.rs         # Pipeline Pandoc / Typst
-        │   └── config.rs         # Leitura/escrita de configurações
-        └── services/
-            └── watcher.rs        # Monitoramento de mudanças externas
+        ├── lib.rs                # registro de commands, estado e drag-and-drop
+        ├── commands/             # fs.rs, export.rs, config.rs
+        └── services/             # scope.rs, watcher.rs
 ```
 
-## 4. Contratos IPC Principais (Frontend <-> Rust)
+_Planejado (Fase 1.5, etapa 6):_ `components/layout/`, `components/editor/`, `components/preview/` e `store/`.
 
-Todos os comandos retornam `Result<T, String>` (ou enum de erro serializável com `serde`).
+## 4. Contratos IPC (Frontend ↔ Rust)
 
-- `read_directory_tree(path: String) -> Vec<FileNode>` — Lista pastas e arquivos `.md`.
-- `read_markdown_file(path: String) -> FileContent` — Lê conteúdo UTF-8 e metadados.
-- `write_markdown_file(path: String, content: String) -> ()` — Gravação atômica (escreve temp + rename).
-- `create_file(path: String) / rename_file(old: String, new: String) / delete_to_trash(path: String)`
-- `export_document(input_md: String, format: ExportFormat, output_path: String) -> ExportResult`
-  - `ExportFormat`: `Html | Pdf | Docx`
+Todo comando retorna `Result<T, String>` com mensagem em português pronta para mostrar ao usuário. Todo caminho recebido passa por `services/scope.rs`.
 
-## 5. Decisões Técnicas Críticas
+| Comando | Retorno | Observação |
+| --- | --- | --- |
+| `read_directory_tree(path)` | `FileNode[]` | Só pastas e `.md/.markdown/.mdown/.txt`; ignora ocultos, `node_modules` e links; até 5.000 itens e 12 níveis. |
+| `read_markdown_file(path)` | `FileContent` | Até 20 MB. Remove BOM, devolve `\n` + `lineEnding` (`lf`/`crlf`) + `lossy` se não era UTF-8. Roda fora da thread da UI. |
+| `write_markdown_file(path, content, lineEnding)` | `u64` (mtime) | Escrita atômica; o mtime permite distinguir o próprio save de edições externas. |
+| `file_modified(path)` | `u64 \| null` | `null` quando o arquivo sumiu. |
+| `create_file(dir, name)` / `create_folder(dir, name)` | caminho | Só dentro de uma pasta aberta; valida nomes do Windows. |
+| `rename_path(path, newName)` | novo caminho | Na mesma pasta; permite trocar só maiúsculas. |
+| `delete_to_trash(path)` | `()` | Lixeira do Windows. |
+| `pick_folder()` / `pick_file()` | `Opened \| null` | Diálogo nativo; o escolhido entra no escopo, é observado e vai para Recentes. |
+| `pick_save_path(suggestedName)` | caminho \| `null` | "Salvar como": idem. |
+| `open_recent(path)` / `activate_path(path)` | `Opened` | Reabre um recente / ativa um item arrastado para a janela. |
+| `recent_list()` | `Recent[]` | Só os que ainda existem. |
+| `export_document(content, format, suggestedName, sourcePath)` | caminho \| `null` | `format`: `html \| pdf \| docx`; tempo limite de 120 s. |
 
-- **Gravação Atômica:** Nunca sobrescrever o `.md` diretamente sem segurança; gravar em arquivo temporário no mesmo diretório e renomear para evitar corrupção em caso de queda de energia.
-- **Scroll Sincronizado:** Mapear linhas do CodeMirror 6 com `data-source-line` injetado nos elementos HTML do preview via plugin `rehype`, interpolando a posição suavemente.
-- **Desacoplamento:** O frontend nunca acessa APIs do Tauri diretamente dentro de componentes visuais; todas as chamadas passam por `src/services/`. Isso permite evoluir a UI sem tocar no IPC.
+Eventos do backend: `fs-changed` (caminhos alterados; lista vazia = "pode ter mudado tudo") e `paths-dropped` (itens soltos na janela, já no escopo).
+
+## 5. Decisões Técnicas
+
+- **Escrita atômica:** temporário oculto na mesma pasta, `sync_all`, `rename` por cima do original.
+- **Escopo de caminhos:** o webview não tem permissão de `fs`, `dialog` nem `shell`. Só ficam acessíveis caminhos que vieram de diálogo nativo, Recentes ou arrastar. O asset protocol libera, só para imagens, as pastas abertas.
+- **Conflitos externos:** antes de gravar, o app compara o mtime. O watcher (debounce de 300 ms) recarrega sem edições pendentes ou pergunta com edições. O próprio save não relê a árvore.
+- **Codificação:** arquivos não UTF-8 abrem com aviso e não entram no salvamento automático. CRLF é preservado ao gravar.
+- **Preview por blocos:** cada bloco de nível superior é renderizado e sanitizado uma vez (cache por HTML); `Preview.tsx` troca só os blocos que mudaram no DOM. Meta: digitar sem travar em 50.000 palavras (testado no e2e F01-E4).
+- **Scroll sincronizado:** cada bloco recebe `data-line` (linha absoluta) e os elementos internos `data-rel` (linha relativa); a posição é interpolada entre âncoras, com cache até o conteúdo ou a altura mudar.
+- **Uma pergunta por vez:** um diálogo novo cancela o anterior, e os atalhos ficam bloqueados enquanto há diálogo aberto. Assim ninguém fica esperando uma resposta que não vem.
+- **Desacoplamento:** componentes React nunca importam `@tauri-apps/api`; tudo passa por `src/services/`.

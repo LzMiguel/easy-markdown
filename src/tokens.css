@@ -1,35 +1,38 @@
 /* Design tokens. Components use only these variables: no raw colours in components. */
 /* Breakpoint (CSS variables do not work in media queries): narrow = max-width 760px */
 :root {
-  --c-bg: #ffffff;
-  --c-surface: #f3f3f3;
-  --c-panel: #dddddd;
-  --c-panel-strong: #c6c6c6;
-  --c-selected: #b1b1b1;
-  --c-chrome: #2c2c2c;
-  --c-on-chrome: #e4e4e4;
-  --c-border: #cdcdcd;
-  --c-border-input: #767676;
-  --c-text: #333333;
-  --c-text-muted: #555555;
-  --c-text-syntax: #737373;
-  --c-icon: #6b6b6b;
-  --c-accent: #2f5bea;
-  --c-on-accent: #ffffff;
-  --c-danger: #c62f2f;
-  --c-on-danger: #ffffff;
-  --c-warning-bg: #efe3cf;
-  --c-warning-text: #5a4a2e;
-  --c-toast-bg: #1f1f1f;
-  --c-on-toast: #ffffff;
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
-  --text-xs: 600 12px/16px var(--font-sans);
-  --text-sm: 400 14px/20px var(--font-sans);
-  --text-base: 400 16px/28px var(--font-sans);
-  --text-lg: 600 20px/28px var(--font-sans);
-  --text-xl: 700 24px/32px var(--font-sans);
-  --text-2xl: 700 32px/40px var(--font-sans);
+  /* each colour is light-dark(light, dark); the theme only picks the color-scheme */
+  color-scheme: light dark;
+  --c-bg: light-dark(#ffffff, #1b1d21);
+  --c-surface: light-dark(#f3f3f3, #212429);
+  --c-panel: light-dark(#dddddd, #2a2e34);
+  --c-panel-strong: light-dark(#c6c6c6, #343941);
+  --c-selected: light-dark(#b1b1b1, #444b55);
+  --c-chrome: light-dark(#2c2c2c, #111317);
+  --c-on-chrome: light-dark(#e4e4e4, #d7dbe0);
+  --c-border: light-dark(#cdcdcd, #3a3f47);
+  --c-border-input: light-dark(#767676, #7b828c);
+  --c-text: light-dark(#333333, #e3e5e8);
+  --c-text-muted: light-dark(#555555, #a9b0b8);
+  --c-text-syntax: light-dark(#737373, #8c939c);
+  --c-icon: light-dark(#6b6b6b, #8c939c);
+  --c-accent: light-dark(#2f5bea, #7c9cff);
+  --c-on-accent: light-dark(#ffffff, #111317);
+  --c-danger: light-dark(#c62f2f, #ff7b7b);
+  --c-on-danger: light-dark(#ffffff, #111317);
+  --c-toast-bg: light-dark(#1f1f1f, #e3e5e8);
+  --c-on-toast: light-dark(#ffffff, #111317);
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; /* preview prose */
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  --font-ui: var(--font-mono); /* chrome and editor; one switch for Phase 3 themes */
+  /* mono runs wide: UI sizes follow Design-System.md §3 (12-13px controls) */
+  --text-xs: 600 11px/16px var(--font-ui);
+  --text-sm: 400 13px/20px var(--font-ui);
+  --text-base: 400 16px/28px var(--font-ui);
+  --text-lg: 600 18px/28px var(--font-ui);
+  --text-xl: 700 24px/32px var(--font-ui);
+  --text-2xl: 700 32px/40px var(--font-ui);
+  --text-editor: 400 14px/1.65 var(--font-mono);
   --space-0: 0px;
   --space-1: 4px;
   --space-2: 8px;
@@ -54,51 +57,5 @@
   --pane-pad-x: 24px;
   --doc-max-w: 760px;
 }
-[data-theme="dark"] {
-  --c-bg: #1b1d21;
-  --c-surface: #212429;
-  --c-panel: #2a2e34;
-  --c-panel-strong: #343941;
-  --c-selected: #444b55;
-  --c-chrome: #111317;
-  --c-on-chrome: #d7dbe0;
-  --c-border: #3a3f47;
-  --c-border-input: #7b828c;
-  --c-text: #e3e5e8;
-  --c-text-muted: #a9b0b8;
-  --c-text-syntax: #8c939c;
-  --c-icon: #8c939c;
-  --c-accent: #7c9cff;
-  --c-on-accent: #111317;
-  --c-danger: #ff7b7b;
-  --c-on-danger: #111317;
-  --c-warning-bg: #3b3324;
-  --c-warning-text: #f0d9a8;
-  --c-toast-bg: #e3e5e8;
-  --c-on-toast: #111317;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --c-bg: #1b1d21;
-    --c-surface: #212429;
-    --c-panel: #2a2e34;
-    --c-panel-strong: #343941;
-    --c-selected: #444b55;
-    --c-chrome: #111317;
-    --c-on-chrome: #d7dbe0;
-    --c-border: #3a3f47;
-    --c-border-input: #7b828c;
-    --c-text: #e3e5e8;
-    --c-text-muted: #a9b0b8;
-    --c-text-syntax: #8c939c;
-    --c-icon: #8c939c;
-    --c-accent: #7c9cff;
-    --c-on-accent: #111317;
-    --c-danger: #ff7b7b;
-    --c-on-danger: #111317;
-    --c-warning-bg: #3b3324;
-    --c-warning-text: #f0d9a8;
-    --c-toast-bg: #e3e5e8;
-    --c-on-toast: #111317;
-  }
-}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

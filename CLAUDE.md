@@ -27,8 +27,9 @@ Você está atuando como engenheiro sênior no projeto **Easy Markdown**, um edi
 
 - **Zero `any`:** TypeScript em modo `strict`.
 - **Camada de Serviços:** Componentes React nunca chamam `invoke()` do Tauri diretamente. Toda comunicação IPC vive em `src/services/`.
-- **Design System:** Visual técnico/produtividade (estilo Linear/Obsidian). Use Tailwind CSS v4 com variáveis semânticas (`--bg-primary`, `--bg-secondary`, `--border-subtle`, `--text-primary`, `--accent-primary`). Proibido hardcode de hex em componentes.
-- **Preview Seguro:** Sempre sanitize o HTML gerado pelo pipeline `unified/remark/rehype` (`rehype-sanitize`) antes de renderizar.
+- **Design System:** Visual técnico/produtividade (estilo Linear/Obsidian). Proibido hardcode de hex em componentes. Hoje os tokens são os `--c-*` de `src/tokens.css`; na etapa 5 da Fase 1.5 entram Tailwind CSS v4 e as variáveis semânticas (`--bg-primary`, `--bg-secondary`, `--border-subtle`, `--text-primary`, `--accent-primary`), com as pendências de `Design-System.md` §6.
+- **Ícones, fonte e idioma:** ícones só de `@tabler/icons-react`; JetBrains Mono na UI e no editor; todo texto visível em português do Brasil (os e2e dependem desses textos).
+- **Preview Seguro:** Sempre sanitize o HTML do preview antes de renderizar. Hoje: markdown-it + DOMPurify; na etapa 1 da Fase 1.5: `unified/remark/rehype` com `rehype-sanitize`.
 
 ### Backend (`src-tauri/`)
 
@@ -38,7 +39,7 @@ Você está atuando como engenheiro sênior no projeto **Easy Markdown**, um edi
 - **Tratamento de Erros:** Proibido `.unwrap()` em commands Tauri. Propague erros legíveis via `Result<T, String>`.
 - **Tauri v2 Capabilities:** Declare permissões mínimas necessárias em `src-tauri/capabilities/default.json`.
 
-## 4. Estrutura Esperada
+## 4. Estrutura Esperada (alvo da etapa 6 da Fase 1.5; a estrutura atual está em `Architecture.md` §3)
 
 - `src/components/layout/` — Sidebar, SplitPane, Toolbar, StatusBar
 - `src/components/editor/` — Wrapper e extensões do CodeMirror 6

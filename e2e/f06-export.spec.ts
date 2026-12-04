@@ -5,10 +5,10 @@ test.describe('F06 export the current file', () => {
     await openNotes(page);
     await openFile(page, 'Welcome.md');
     await queueDialog(page, 'C:\\out\\Welcome.html');
-    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click();
     await expectNoA11yViolations(page);
-    await page.getByRole('button', { name: /^HTML page/ }).click();
-    await expect(page.getByRole('status')).toContainText('Exported to C:\\out\\Welcome.html');
+    await page.getByRole('button', { name: /^Página HTML/ }).click();
+    await expect(page.getByRole('status')).toContainText('Exportado para C:\\out\\Welcome.html');
     const [e] = (await fake(page)).exports;
     expect(e).toMatchObject({ format: 'html', suggestedName: 'Welcome', sourcePath: `${NOTES}\\Welcome.md` });
     expect(e.content).toContain('# Welcome');
@@ -17,7 +17,7 @@ test.describe('F06 export the current file', () => {
   test('F06-E1 cancelling the save dialog does nothing', async ({ page }) => {
     await openNotes(page);
     await openFile(page, 'Welcome.md');
-    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click();
     await page.getByRole('button', { name: /^PDF/ }).click();
     await expect(page.getByRole('button', { name: /^PDF/ })).toBeEnabled();
     expect((await fake(page)).exports).toEqual([]);
@@ -29,8 +29,8 @@ test.describe('F06 export the current file', () => {
     await openFile(page, 'todo.md');
     await queueDialog(page, `${NOTES}\\copy.md`);
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
-    await page.getByRole('button', { name: 'Save as…' }).click();
+    await page.getByRole('button', { name: 'Salvar como…' }).click();
     await expect.poll(async () => (await fake(page)).files[`${NOTES}\\copy.md`]?.content).toContain('milk');
-    await expect(page.getByRole('button', { name: 'Rename file: copy.md' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Renomear arquivo: copy.md' })).toBeVisible();
   });
 });

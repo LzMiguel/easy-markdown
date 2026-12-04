@@ -39,9 +39,9 @@ impl ExportFormat {
     }
     fn label(self) -> &'static str {
         match self {
-            Self::Html => "HTML page",
-            Self::Pdf => "PDF document",
-            Self::Docx => "Word document",
+            Self::Html => "Página HTML",
+            Self::Pdf => "Documento PDF",
+            Self::Docx => "Documento do Word",
         }
     }
 }
@@ -118,7 +118,7 @@ pub async fn export_document(
     let Some(fp) = app
         .dialog()
         .file()
-        .set_title("Export")
+        .set_title("Exportar")
         .set_file_name(format!("{suggested_name}.{}", format.ext()))
         .add_filter(format.label(), &[format.ext()])
         .blocking_save_file()
@@ -140,9 +140,9 @@ pub async fn export_document(
         base_dir,
         title: suggested_name,
     };
-    std::fs::write(&job.input, content.as_bytes()).map_err(|e| format!("Can't prepare the export: {e}"))?;
+    std::fs::write(&job.input, content.as_bytes()).map_err(|e| format!("Não foi possível preparar a exportação: {e}"))?;
     if format == ExportFormat::Html {
-        std::fs::write(&job.css, HTML_CSS).map_err(|e| format!("Can't prepare the export: {e}"))?;
+        std::fs::write(&job.css, HTML_CSS).map_err(|e| format!("Não foi possível preparar a exportação: {e}"))?;
     }
 
     let result = run(&app, plan(format, &job)).await;
@@ -161,9 +161,9 @@ async fn run(app: &AppHandle, steps: Vec<Step>) -> Result<(), String> {
         let cmd = app
             .shell()
             .sidecar(name)
-            .map_err(|e| format!("The {name} converter is missing from this installation ({e}). Reinstall Easy Markdown."))?
+            .map_err(|e| format!("O conversor {name} não está nesta instalação ({e}). Reinstale o Easy Markdown."))?
             .args(step.args);
-        let (mut events, child) = cmd.spawn().map_err(|e| format!("Couldn't run {name}: {e}"))?;
+        let (mut events, child) = cmd.spawn().map_err(|e| format!("Não foi possível executar o {name}: {e}"))?;
         let mut stderr: Vec<u8> = Vec::new();
         let waited = tokio::time::timeout(TIMEOUT, async {
             while let Some(event) = events.recv().await {
@@ -182,14 +182,14 @@ async fn run(app: &AppHandle, steps: Vec<Step>) -> Result<(), String> {
             Ok(code) => code,
             Err(_) => {
                 let _ = child.kill(); // don't leave a hung converter running
-                return Err(format!("Export took longer than {} seconds and was stopped.", TIMEOUT.as_secs()));
+                return Err(format!("A exportação passou de {} segundos e foi interrompida.", TIMEOUT.as_secs()));
             }
         };
         if code != Some(0) {
             let msg = String::from_utf8_lossy(&stderr);
             let msg = msg.trim();
             let tail: String = msg.chars().rev().take(600).collect::<Vec<_>>().into_iter().rev().collect();
-            return Err(format!("Export failed ({name}): {tail}"));
+            return Err(format!("A exportação falhou ({name}): {tail}"));
         }
     }
     Ok(())
@@ -208,7 +208,7 @@ mod tests {
     #[test]
     fn exports_html_docx_and_pdf_with_the_real_sidecars() {
         if !bin("pandoc").exists() || !bin("typst").exists() {
-            eprintln!("sidecars missing: run scripts/fetch-sidecars.ps1. Skipping.");
+            eprintln!("sidecars ausentes: rode scripts/fetch-sidecars.ps1. Pulando.");
             return;
         }
         let d = tempfile::tempdir().unwrap();

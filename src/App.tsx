@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { undo, redo } from '@codemirror/commands';
-import { ArrowDownUp, Columns2, Crosshair, Eye, Minimize2, PanelBottom, PanelTop } from 'lucide-react';
+import { IconArrowsDownUp, IconArrowsMinimize, IconEye, IconFocus2, IconLayoutBottombar, IconLayoutColumns, IconLayoutNavbar } from '@tabler/icons-react';
 import { headings, renderBlocks, stats, type Block } from './markdown';
-import { cleanAnchors, interpolate } from './scrollSync';
+import { cleanAnchors, interpolate, type Anchor } from './scrollSync';
 import type { FormatKind } from './format';
 import * as fsApi from './services/fs';
-import { basename, ext, isWithin, message, samePath, stem, type FileNode, type LineEnding, type Recent } from './services/fs';
+import { basename, dirname, ext, isWithin, message, samePath, stem, type FileContent, type FileNode, type LineEnding, type Recent } from './services/fs';
 import { exportDocument, type ExportFormat } from './services/export';
 import { isTauri, onCloseRequested, onFsChanged, onPathsDropped } from './services/events';
 import { Editor, runFormat } from './components/Editor';
@@ -30,13 +30,19 @@ const loadLayout = (): Layout => {
   try { return { ...DEFAULT_LAYOUT, ...JSON.parse(localStorage.getItem('em.layout') ?? '{}') }; } catch { return DEFAULT_LAYOUT; }
 };
 
-/** The open document. `path` null = not saved to disk yet. `saved` is the text as last read or written. */
-type Doc = { path: string | null; name: string; saved: string; lineEnding: LineEnding; mtime: number | null };
+/**
+ * The open document. `path` null = not saved to disk yet. `saved` is the text as last read or written.
+ * `lossy`: read from a file that was not UTF-8, so saving changes bytes: only an explicit save may do that.
+ */
+type Doc = { path: string | null; name: string; saved: string; lineEnding: LineEnding; mtime: number | null; lossy: boolean };
 type Workspace = { root: string; tree: FileNode[] };
 
 const NARROW = '(max-width: 760px)';
 const AUTOSAVE_MS = 1000;
 const RENDER_MS = 150;
+
+/** Relative images in the preview resolve against the open file's folder. */
+const baseDir = (path: string | null) => (path ? dirname(path) : null);
 
 function findNode(tree: FileNode[], path: string): FileNode | undefined {
   for (const n of tree) {
@@ -61,6 +67,7 @@ export default function App() {
   const [initial, setInitial] = useState('');
   const [text, setText] = useState('');
   const [blocks, setBlocks] = useState<Block[]>([]);
+  const [st, setSt] = useState(() => stats(''));
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'error'>('idle');
   const [recents, setRecents] = useState<Recent[]>([]);
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
@@ -90,6 +97,19 @@ export default function App() {
   const saveChain = useRef<Promise<boolean>>(Promise.resolve(true));
   const conflictOpen = useRef(false);
   const driver = useRef<{ pane: 'editor' | 'preview'; until: number } | null>(null);
+  const blocksRef = useRef(blocks);
+  blocksRef.current = blocks;
+  const anchorCache = useRef<{ blocks: Block[]; height: number; lines: number; anchors: Anchor[] } | null>(null);
+  const confirmRef = useRef<ConfirmState>(null);
+
+  /** One question at a time: a new one cancels the one on screen, so whoever waits on it is never stuck. */
+  const ask = (q: NonNullable<ConfirmState>) => {
+    const prev = confirmRef.current;
+    confirmRef.current = q;
+    setConfirm(q);
+    prev?.onCancel?.();
+  };
+  const closeConfirm = useCallback(() => { confirmRef.current = null; setConfirm(null); }, []);
 
   const dirty = !!doc && text !== doc.saved;
   const outline = useMemo(() => (menu === 'toc' ? headings(text) : []), [menu, text]);
@@ -102,9 +122,20 @@ export default function App() {
     setInitial(content);
     setText(content);
     textRef.current = content;
-    setBlocks(renderBlocks(content));
+    setBlocks(renderBlocks(content, baseDir(d.path)));
+    setSt(stats(content));
     setLoadKey((k) => k + 1);
     setSaveState('idle');
+  };
+
+  const loadFile = (f: FileContent) => {
+    load({ path: f.path, name: f.name, saved: f.content, lineEnding: f.lineEnding, mtime: f.modifiedMs, lossy: f.lossy }, f.content);
+    if (f.lossy) {
+      setToast({
+        kind: 'error', sticky: true,
+        text: `"${f.name}" não está em UTF-8: alguns caracteres não puderam ser lidos e serão trocados ao salvar. O salvamento automático fica desligado para este arquivo; salve com Ctrl+S só se quiser.`,
+      });
+    }
   };
 
   const closeDoc = () => {
@@ -113,6 +144,7 @@ export default function App() {
     setText('');
     textRef.current = '';
     setBlocks([]);
+    setSt(stats(''));
     setLoadKey((k) => k + 1);
   };
 
@@ -128,11 +160,11 @@ export default function App() {
     conflictOpen.current = true;
     return new Promise((resolve) => {
       const done = (r: 'mine' | 'disk' | 'cancel') => { conflictOpen.current = false; resolve(r); };
-      setConfirm({
-        title: `"${d.name}" changed on disk`,
-        body: 'It was changed outside Easy Markdown after you opened it, and you have unsaved changes here.',
-        confirm: 'Keep my version',
-        alt: { label: 'Load the disk version', run: () => done('disk') },
+      ask({
+        title: `"${d.name}" mudou no disco`,
+        body: 'Ele foi alterado fora do Easy Markdown depois que você o abriu, e há alterações não salvas aqui.',
+        confirm: 'Manter minha versão',
+        alt: { label: 'Carregar a versão do disco', run: () => done('disk') },
         onConfirm: () => done('mine'),
         onCancel: () => done('cancel'),
       });
@@ -140,10 +172,7 @@ export default function App() {
   };
 
   const reloadFromDisk = async (path: string) => {
-    try {
-      const f = await fsApi.readFile(path);
-      load({ path: f.path, name: f.name, saved: f.content, lineEnding: f.lineEnding, mtime: f.modifiedMs }, f.content);
-    } catch (e) { fail(e); }
+    try { loadFile(await fsApi.readFile(path)); } catch (e) { fail(e); }
   };
 
   // ---------- saving ----------
@@ -160,7 +189,7 @@ export default function App() {
       const m = await fsApi.fileModified(path).catch(() => null);
       if (m === null) {
         setDoc({ ...d, path: null });
-        setToast({ kind: 'error', sticky: true, text: `"${d.name}" was deleted or moved outside Easy Markdown. Use Save as to keep your text.` });
+        setToast({ kind: 'error', sticky: true, text: `"${d.name}" foi excluído ou movido fora do Easy Markdown. Use Salvar como para manter seu texto.` });
         return false;
       }
       if (m !== d.mtime) {
@@ -177,13 +206,13 @@ export default function App() {
     try {
       const mtime = await fsApi.writeFile(path, content, d.lineEnding);
       const cur = docRef.current ?? d;
-      setDoc({ ...cur, path, name: basename(path), saved: content, mtime });
+      setDoc({ ...cur, path, name: basename(path), saved: content, mtime, lossy: false }); // now it is UTF-8
       setSaveState('idle');
       if (!d.path || !samePath(d.path, path)) { void refreshTree(); void refreshRecents(); }
       return true;
     } catch (e) {
       setSaveState('error');
-      setToast({ kind: 'error', sticky: true, text: `Not saved: ${message(e)}` });
+      setToast({ kind: 'error', sticky: true, text: `Não foi salvo: ${message(e)}` });
       return false;
     }
   };
@@ -194,14 +223,14 @@ export default function App() {
   const ensureSaved = async (): Promise<boolean> => {
     const d = docRef.current;
     if (!d || textRef.current === d.saved) return true;
-    if (d.path && layoutRef.current.autosave) return save();
+    if (d.path && layoutRef.current.autosave && !d.lossy) return save();
     return new Promise((resolve) => {
-      setConfirm({
-        title: `Save changes to "${d.name}"?`,
-        body: "Your changes will be lost if you don't save them.",
-        confirm: 'Save',
+      ask({
+        title: `Salvar alterações em "${d.name}"?`,
+        body: 'Suas alterações serão perdidas se você não salvar.',
+        confirm: 'Salvar',
         onConfirm: async () => resolve(await save()),
-        alt: { label: "Don't save", run: () => resolve(true) },
+        alt: { label: 'Não salvar', run: () => resolve(true) },
         onCancel: () => resolve(false),
       });
     });
@@ -213,9 +242,8 @@ export default function App() {
     if (!(await ensureSaved())) return;
     try {
       const f = await fsApi.readFile(path);
-      load({ path: f.path, name: f.name, saved: f.content, lineEnding: f.lineEnding, mtime: f.modifiedMs }, f.content);
+      loadFile(f);
       setSelected(f.path);
-      if (f.lossy) setToast({ kind: 'error', sticky: true, text: `"${f.name}" is not UTF-8: some characters could not be read, and saving will replace them.` });
       if (window.matchMedia(NARROW).matches) setLayout((l) => ({ ...l, explorer: false }));
     } catch (e) { fail(e); }
   };
@@ -237,7 +265,7 @@ export default function App() {
 
   const newFile = async () => {
     if (!(await ensureSaved())) return;
-    load({ path: null, name: 'Untitled.md', saved: '', lineEnding: 'lf', mtime: null }, '');
+    load({ path: null, name: 'Sem título.md', saved: '', lineEnding: 'lf', mtime: null, lossy: false }, '');
     setTimeout(() => viewRef.current?.focus(), 0);
   };
 
@@ -247,19 +275,22 @@ export default function App() {
     void refreshRecents();
     const unsubs = [
       onFsChanged((paths) => {
-        void refreshTree();
         const d = docRef.current;
+        // our own saves only touch the open file and a hidden temp file: no need to re-read the whole tree
+        const isOwnSave = (p: string) => (!!d?.path && samePath(p, d.path)) || basename(p).startsWith('.');
+        if (!paths.length || !paths.every(isOwnSave)) void refreshTree();
         if (!d?.path || conflictOpen.current) return;
         if (paths.length && !paths.some((p) => samePath(p, d.path!))) return;
         void (async () => {
           const m = await fsApi.fileModified(d.path!).catch(() => null);
           if (m === null) {
             setDoc({ ...d, path: null });
-            setToast({ kind: 'error', sticky: true, text: `"${d.name}" was deleted or moved outside Easy Markdown. Your text is still here: use Save as to keep it.` });
+            void refreshTree();
+            setToast({ kind: 'error', sticky: true, text: `"${d.name}" foi excluído ou movido fora do Easy Markdown. Seu texto continua aqui: use Salvar como para mantê-lo.` });
           } else if (m !== d.mtime) {
             if (textRef.current === d.saved) {
               await reloadFromDisk(d.path!);
-              setToast({ kind: 'info', text: `Reloaded "${d.name}": it changed outside Easy Markdown.` });
+              setToast({ kind: 'info', text: `"${d.name}" foi recarregado: ele mudou fora do Easy Markdown.` });
             } else {
               const choice = await askConflict(d);
               if (choice === 'disk') await reloadFromDisk(d.path!);
@@ -269,11 +300,11 @@ export default function App() {
         })();
       }),
       onPathsDropped(async ({ opened, skipped }) => {
-        if (skipped) setToast({ kind: 'info', text: `Skipped ${skipped} item${skipped > 1 ? 's' : ''}: only Markdown files and folders open here.` });
+        if (skipped) setToast({ kind: 'info', text: `${skipped} ${skipped > 1 ? 'itens ignorados' : 'item ignorado'}: só arquivos Markdown e pastas abrem aqui.` });
         const first = opened.find((o) => o.isDir) ?? opened[0];
         if (!first) return;
         try { await openOpened(await fsApi.activatePath(first.path)); } catch (e) { fail(e); }
-        if (opened.length > 1) setToast({ kind: 'info', text: `Opened "${basename(first.path)}". Drop one file or folder at a time.` });
+        if (opened.length > 1) setToast({ kind: 'info', text: `"${basename(first.path)}" aberto. Solte um arquivo ou uma pasta por vez.` });
       }),
       onCloseRequested(async () => {
         const d = docRef.current;
@@ -304,15 +335,22 @@ export default function App() {
   const showPreview = layout.reader || (layout.preview && !narrow && !layout.focus);
 
   // ---------- render (debounced) ----------
+  const docPath = doc?.path ?? null;
   useEffect(() => {
-    const t = setTimeout(() => setBlocks(renderBlocks(text)), RENDER_MS);
+    const t = setTimeout(() => { setBlocks(renderBlocks(text, baseDir(docPath))); setSt(stats(text)); }, RENDER_MS);
     return () => clearTimeout(t);
-  }, [text]);
+  }, [text, docPath]);
 
   // ---------- scroll sync ----------
+  // Measuring every block is slow in long documents: reuse the anchors until the preview's content or height changes.
   const anchors = () => {
     const pv = previewRef.current!;
-    return cleanAnchors(previewAnchors(pv), viewRef.current!.state.doc.lines, pv.scrollHeight);
+    const lines = viewRef.current!.state.doc.lines;
+    const c = anchorCache.current;
+    if (c && c.blocks === blocksRef.current && c.height === pv.scrollHeight && c.lines === lines) return c.anchors;
+    const fresh = cleanAnchors(previewAnchors(pv), lines, pv.scrollHeight);
+    anchorCache.current = { blocks: blocksRef.current, height: pv.scrollHeight, lines, anchors: fresh };
+    return fresh;
   };
   // The pane the user scrolls drives the other until 200 ms after its last scroll event.
   const take = (pane: 'editor' | 'preview') => {
@@ -359,7 +397,7 @@ export default function App() {
       setText(t);
       textRef.current = t;
       clearTimeout(autoTimer.current);
-      if (layoutRef.current.autosave && docRef.current?.path) autoTimer.current = window.setTimeout(() => void save(), AUTOSAVE_MS);
+      if (layoutRef.current.autosave && docRef.current?.path && !docRef.current.lossy) autoTimer.current = window.setTimeout(() => void save(), AUTOSAVE_MS);
     },
     onCursor: (line: number, col: number) => setCursor({ line, col }),
     onHistory: (u: boolean, r: boolean) => setHist((h) => (h.undo === u && h.redo === r ? h : { undo: u, redo: r })),
@@ -382,8 +420,8 @@ export default function App() {
     const siblings = samePath(dir, ws.root) ? ws.tree : (findNode(ws.tree, dir)?.children ?? []);
     try {
       const path = kind === 'file'
-        ? await fsApi.createFile(dir, uniqueName('Untitled', '.md', siblings))
-        : await fsApi.createFolder(dir, uniqueName('New folder', '', siblings));
+        ? await fsApi.createFile(dir, uniqueName('Sem título', '.md', siblings))
+        : await fsApi.createFolder(dir, uniqueName('Nova pasta', '', siblings));
       if (!samePath(dir, ws.root)) setExpanded((s) => new Set(s).add(dir));
       await refreshTree();
       if (kind === 'file') await openFile(path);
@@ -422,10 +460,10 @@ export default function App() {
   const askTrash = (path: string) => {
     const name = basename(path);
     const isDir = !!findNode(wsRef.current?.tree ?? [], path)?.isDir;
-    setConfirm({
-      title: `Move "${name}" to the Recycle Bin?`,
-      body: `${isDir ? 'The folder and everything in it go' : 'It goes'} to the Windows Recycle Bin, where you can restore it.`,
-      confirm: 'Move to Recycle Bin',
+    ask({
+      title: `Mover "${name}" para a Lixeira?`,
+      body: `${isDir ? 'A pasta e tudo o que há nela vão' : 'O arquivo vai'} para a Lixeira do Windows, de onde pode ser restaurado.`,
+      confirm: 'Mover para a Lixeira',
       danger: true,
       onConfirm: async () => {
         try {
@@ -434,7 +472,7 @@ export default function App() {
           if (d?.path && isWithin(d.path, path)) { clearTimeout(autoTimer.current); closeDoc(); }
           setSelected(null);
           await refreshTree();
-          setToast({ kind: 'info', text: `Moved "${name}" to the Recycle Bin.` });
+          setToast({ kind: 'info', text: `"${name}" foi movido para a Lixeira.` });
         } catch (e) { fail(e); }
       },
     });
@@ -447,11 +485,11 @@ export default function App() {
     setExporting(format);
     try {
       const out = await exportDocument(textRef.current, format, stem(d.name), d.path);
-      if (out) { setMenu(null); setToast({ kind: 'info', text: `Exported to ${out}` }); }
+      if (out) { setMenu(null); setToast({ kind: 'info', text: `Exportado para ${out}` }); }
     } catch (e) { fail(e); } finally { setExporting(null); }
   };
   const print = () => {
-    setBlocks(renderBlocks(textRef.current)); // print what is on screen now, not 150 ms ago
+    setBlocks(renderBlocks(textRef.current, baseDir(docRef.current?.path ?? null))); // print what is on screen now, not 150 ms ago
     setMenu(null);
     requestAnimationFrame(() => window.print());
   };
@@ -475,8 +513,11 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
+      // a question is on screen: it must be answered first (a second one would replace it)
+      const asking = !!document.querySelector('dialog[open]');
       if (mod && !e.shiftKey && !e.altKey && (k === 's' || k === 'o' || k === 'n')) {
         e.preventDefault(); // Ctrl+N would open a new browser window inside WebView2
+        if (asking) return;
         if (k === 's') { if (docRef.current) void save(); }
         if (k === 'o') void openFileDialog();
         if (k === 'n') void newFile();
@@ -484,7 +525,7 @@ export default function App() {
       }
       // a reload would throw away unsaved text
       if (import.meta.env.PROD && (e.key === 'F5' || (mod && k === 'r'))) { e.preventDefault(); return; }
-      if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+      if (asking || e.key !== 'Escape') return;
       if (menu) { setMenu(null); document.querySelector<HTMLElement>('[aria-label="Menu"].ib')?.focus(); }
       else if (layout.explorer && narrow) toggle('explorer');
       else if (layout.focus) toggle('focus');
@@ -496,15 +537,14 @@ export default function App() {
   if (!isTauri()) {
     return (
       <main className="fatal">
-        <h1>Easy Markdown runs as a desktop app</h1>
-        <p>Start it with <code>npm run tauri dev</code>, or install the Windows build.</p>
+        <h1>O Easy Markdown roda como app desktop</h1>
+        <p>Inicie com <code>npm run tauri dev</code> ou instale a versão para Windows.</p>
       </main>
     );
   }
 
-  const st = stats(text);
   const readMin = Math.max(1, Math.round(st.words / 200));
-  const saveLabel = !doc ? '' : saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : dirty ? 'Unsaved' : doc.path ? 'Saved' : 'New file';
+  const saveLabel = !doc ? '' : saveState === 'saving' ? 'Salvando…' : saveState === 'error' ? 'Falha ao salvar' : dirty ? 'Não salvo' : doc.path ? 'Salvo' : 'Arquivo novo';
   const overlay = narrow && ((layout.explorer && !!(doc || workspace)) || menu !== null);
   const cls = [
     'app',
@@ -572,45 +612,45 @@ export default function App() {
                 <Editor fileId={doc ? String(loadKey) : null} initial={initial} events={events} viewRef={viewRef} />
                 {!doc && (
                   <div className="no-doc">
-                    <p>Pick a file on the left, or start a new one.</p>
-                    <button type="button" className="btn primary" onClick={() => void newFile()}>New file</button>
+                    <p>Escolha um arquivo à esquerda ou comece um novo.</p>
+                    <button type="button" className="btn primary" onClick={() => void newFile()}>Novo arquivo</button>
                   </div>
                 )}
               </div>
 
               {!layout.focus && (
-                <div className="buttonbar" role="toolbar" aria-label="View" aria-orientation="vertical">
+                <div className="buttonbar" role="toolbar" aria-label="Exibição" aria-orientation="vertical">
                   <div>
-                    <IconButton variant="bar" tipSide="left" icon={PanelTop} label="Top bar" pressed={layout.navbar} onClick={() => toggle('navbar')} />
-                    <IconButton variant="bar" tipSide="left" icon={Columns2} label="Preview" pressed={layout.preview} disabled={narrow} onClick={() => toggle('preview')} />
-                    <IconButton variant="bar" tipSide="left" icon={Eye} label="Reader mode" pressed={layout.reader} onClick={() => toggle('reader')} />
+                    <IconButton variant="bar" tipSide="left" icon={IconLayoutNavbar} label="Barra superior" pressed={layout.navbar} onClick={() => toggle('navbar')} />
+                    <IconButton variant="bar" tipSide="left" icon={IconLayoutColumns} label="Pré-visualização" pressed={layout.preview} disabled={narrow} onClick={() => toggle('preview')} />
+                    <IconButton variant="bar" tipSide="left" icon={IconEye} label="Modo leitura" pressed={layout.reader} onClick={() => toggle('reader')} />
                   </div>
                   <div>
-                    <IconButton variant="bar" tipSide="left" icon={Crosshair} label="Focus mode" onClick={() => setLayout((l) => ({ ...l, focus: true, reader: false }))} />
-                    <IconButton variant="bar" tipSide="left" icon={ArrowDownUp} label="Scroll sync" pressed={layout.scrollSync} onClick={() => toggle('scrollSync')} />
-                    <IconButton variant="bar" tipSide="left" icon={PanelBottom} label="Status bar" pressed={layout.statusBar} onClick={() => toggle('statusBar')} />
+                    <IconButton variant="bar" tipSide="left" icon={IconFocus2} label="Modo foco" onClick={() => setLayout((l) => ({ ...l, focus: true, reader: false }))} />
+                    <IconButton variant="bar" tipSide="left" icon={IconArrowsDownUp} label="Rolagem sincronizada" pressed={layout.scrollSync} onClick={() => toggle('scrollSync')} />
+                    <IconButton variant="bar" tipSide="left" icon={IconLayoutBottombar} label="Barra de status" pressed={layout.statusBar} onClick={() => toggle('statusBar')} />
                   </div>
                 </div>
               )}
 
-              <div className="pane-preview" ref={previewRef} onScroll={syncFromPreview} role="document" aria-label="Preview">
+              <div className="pane-preview" ref={previewRef} onScroll={syncFromPreview} role="document" aria-label="Pré-visualização">
                 {text.trim() === ''
-                  ? <p className="empty-note center">Nothing to preview yet.</p>
+                  ? <p className="empty-note center">Nada para visualizar ainda.</p>
                   : <Preview blocks={blocks} />}
               </div>
             </div>
 
             {layout.focus && (
-              <IconButton variant="bar" className="exit-focus" tipSide="left" icon={Minimize2} label="Leave focus mode (Esc)" onClick={() => toggle('focus')} />
+              <IconButton variant="bar" className="exit-focus" tipSide="left" icon={IconArrowsMinimize} label="Sair do modo foco (Esc)" onClick={() => toggle('focus')} />
             )}
 
             {layout.statusBar && !layout.focus && (
               <footer className="statusbar">
                 <div>
                   {doc && <span className={`save-state${dirty || saveState === 'error' ? ' is-dirty' : ''}`}>{saveLabel}</span>}
-                  <span>{st.words} words</span><span>{st.lines} lines</span><span>Ln {cursor.line}, Col {cursor.col}</span>
+                  <span>{st.words.toLocaleString('pt-BR')} palavras</span><span>{st.lines.toLocaleString('pt-BR')} linhas</span><span>Ln {cursor.line}, Col {cursor.col}</span>
                 </div>
-                <div><span>~{readMin} min read</span><span>{st.chars.toLocaleString()} characters</span></div>
+                <div><span>~{readMin} min de leitura</span><span>{st.chars.toLocaleString('pt-BR')} caracteres</span></div>
               </footer>
             )}
           </>
@@ -642,7 +682,7 @@ export default function App() {
 
       {overlay && <div className="scrim" onClick={() => { setMenu(null); setLayout((l) => ({ ...l, explorer: false })); }} />}
 
-      <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
+      <ConfirmDialog state={confirm} onClose={closeConfirm} />
       <Toast state={toast} onClose={closeToast} />
     </div>
   );

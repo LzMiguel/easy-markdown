@@ -39,11 +39,22 @@ O **Easy Markdown** é um editor de Markdown desktop nativo para **Windows**, le
 
 Uma etapa por vez: o agente implementa, o usuário testa, avalia e faz o commit, e só então segue a próxima.
 
+**Já feito antes das etapas (2026-12):**
+
+- Correções da auditoria de código: diálogos que travavam o salvamento, arquivos não UTF-8 fora do auto-save, leitura e escrita fora da thread da UI, "Salvar como" observado e nos Recentes, árvore não relida a cada save.
+- Imagens locais (relativas e `C:\...`) no preview, pelo asset protocol do Tauri.
+- Interface e mensagens de erro em português do Brasil.
+- Ícones `@tabler/icons-react` e fonte JetBrains Mono na interface e no editor.
+- Paleta única com `light-dark()` e impressão sempre em cores claras.
+- Script `scripts/fetch-sidecars.ps1` e README para o GitHub.
+
+**Etapas:**
+
 1. **Pipeline do preview:** `unified/remark/rehype` com `rehype-sanitize` no lugar de `markdown-it` + DOMPurify, mantendo a renderização por blocos (requisito de 50.000 palavras sem lag) e o scroll sincronizado.
 2. **KaTeX e Mermaid** no preview; Mermaid renderizado também na exportação (hoje sai como código).
 3. **Preview completo:** footnotes e realce de sintaxe nos blocos de código.
 4. **Estado em Zustand:** `workspaceStore`, `editorStore` e `uiStore`, tirando o estado de `App.tsx`.
-5. **Tailwind CSS v4 e tokens do `Design-System.md`** (`--bg-primary`, `--text-primary`...) no lugar dos atuais `--c-*`.
+5. **Tailwind CSS v4 e tokens do `Design-System.md`** (`--bg-primary`, `--text-primary`...) no lugar dos atuais `--c-*`, junto com as pendências visuais da auditoria (`Design-System.md` §6).
 6. **Estrutura de pastas** do `CLAUDE.md` (`components/layout`, `components/editor`, `components/preview`, `store/`).
 7. **Outline na barra lateral esquerda** (hoje fica no menu) e o atalho `Ctrl+Shift+P`.
 8. **Instalador:** ícones próprios, build NSIS/MSI com os sidecars empacotados verificado, e assinatura de código.

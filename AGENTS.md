@@ -6,7 +6,8 @@ Este documento define as regras, arquitetura, padrões de código e fluxo de tra
 
 - **Produto:** Easy Markdown — Editor de Markdown desktop offline para Windows.
 - **Referência Funcional:** StackEdit (split-screen, scroll sincronizado, toolbar, preview em tempo real).
-- **Stack:** Rust + Tauri v2 (Windows x64) | React + TypeScript + Vite + Tailwind CSS v4 | CodeMirror 6 | Pandoc + Typst (sidecars).
+- **Stack atual:** Rust + Tauri v2 (Windows x64) | React 19 + TypeScript + Vite | CodeMirror 6 | markdown-it + DOMPurify | CSS com tokens `--c-*` | ícones Tabler, fonte JetBrains Mono | Pandoc + Typst (sidecars).
+- **Stack planejada (Fase 1.5):** unified/rehype, KaTeX, Mermaid, Zustand, Tailwind CSS v4 (ver `Architecture.md`).
 - **Documentação de Referência:** Consulte sempre `PRD.md`, `Architecture.md` e `Design-System.md` antes de propor mudanças estruturais.
 
 ## 2. Fluxo de Trabalho por Fases (Regra Crítica)
@@ -23,8 +24,10 @@ Este documento define as regras, arquitetura, padrões de código e fluxo de tra
 
 - **TypeScript Strict:** Proibido usar `any`. Tipar todos os retornos de IPC e estados do Zustand.
 - **Isolamento de IPC:** Nunca importe `@tauri-apps/api` diretamente dentro de componentes React. Centralize todas as chamadas em `src/services/`.
-- **Estilização:** Use Tailwind CSS v4 e exclusivamente os tokens CSS definidos em `Design-System.md` (`var(--bg-primary)`, etc.). Nunca use cores hex hardcoded em componentes.
-- **Editor:** Toda configuração do CodeMirror 6 (extensões, keymaps, tema) deve ficar encapsulada em `src/components/editor/`.
+- **Estilização:** Nunca use cores hex hardcoded em componentes. Hoje: tokens `--c-*` de `src/tokens.css`. A partir da etapa 5 da Fase 1.5: Tailwind CSS v4 com os tokens do `Design-System.md` (`var(--bg-primary)`, etc.).
+- **Ícones e fonte:** só `@tabler/icons-react` e JetBrains Mono (via `--font-ui`/`--font-mono`); o texto do preview usa `--font-sans`.
+- **Idioma:** todo texto visível ao usuário (rótulos, diálogos, erros do Rust) em português do Brasil; os testes e2e localizam elementos por esses textos.
+- **Editor:** Toda configuração do CodeMirror 6 (extensões, keymaps, tema) fica encapsulada no componente do editor (`src/components/Editor.tsx`; `src/components/editor/` após a etapa 6).
 
 ### Backend (Rust / Tauri v2)
 

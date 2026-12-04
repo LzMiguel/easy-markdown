@@ -49,17 +49,17 @@
     return kids.sort((a, b) => (a.isDir === b.isDir ? lc(a.name).localeCompare(lc(b.name)) : a.isDir ? -1 : 1));
   };
   const dialog = () => { const a = st.dialogs.shift(); save(); return a ?? null; };
-  const opened = (p) => ({ path: exists(p) ?? fail(`Not found: ${p}`), isDir: !!findDir(p) });
+  const opened = (p) => ({ path: exists(p) ?? fail(`Não encontrado: ${p}`), isDir: !!findDir(p) });
 
   const commands = {
-    read_directory_tree: ({ path }) => (findDir(path) ? tree(findDir(path)) : fail(`Folder not found: ${path}`)),
+    read_directory_tree: ({ path }) => (findDir(path) ? tree(findDir(path)) : fail(`Pasta não encontrada: ${path}`)),
     read_markdown_file: ({ path }) => {
-      const k = findFile(path) ?? fail(`File not found: ${path}`);
+      const k = findFile(path) ?? fail(`Arquivo não encontrado: ${path}`);
       const f = st.files[k];
-      return { path: k, name: base(k), content: f.content, lineEnding: 'lf', modifiedMs: f.mtime, lossy: false };
+      return { path: k, name: base(k), content: f.content, lineEnding: 'lf', modifiedMs: f.mtime, lossy: !!f.lossy };
     },
     write_markdown_file: ({ path, content }) => {
-      if (!findDir(parent(path))) fail(`Folder not found: ${parent(path)}`);
+      if (!findDir(parent(path))) fail(`Pasta não encontrada: ${parent(path)}`);
       const k = findFile(path) ?? path;
       st.files[k] = { content, mtime: ++st.clock };
       save(); changed(k);
@@ -68,22 +68,22 @@
     file_modified: ({ path }) => { const k = findFile(path); return k ? st.files[k].mtime : null; },
     create_file: ({ dir, name }) => {
       const p = `${dir}\\${name}`;
-      if (exists(p)) fail(`"${name}" already exists.`);
+      if (exists(p)) fail(`"${name}" já existe aqui.`);
       st.files[p] = { content: '', mtime: ++st.clock };
       save(); changed(p);
       return p;
     },
     create_folder: ({ dir, name }) => {
       const p = `${dir}\\${name}`;
-      if (exists(p)) fail(`"${name}" already exists.`);
+      if (exists(p)) fail(`"${name}" já existe aqui.`);
       st.dirs.push(p);
       save(); changed(p);
       return p;
     },
     rename_path: ({ path, newName }) => {
-      const from = exists(path) ?? fail(`Not found: ${path}`);
+      const from = exists(path) ?? fail(`Não encontrado: ${path}`);
       const to = `${parent(from)}\\${newName}`;
-      if (exists(to) && lc(to) !== lc(from)) fail(`"${newName}" already exists.`);
+      if (exists(to) && lc(to) !== lc(from)) fail(`"${newName}" já existe aqui.`);
       const move = (p) => (lc(p) === lc(from) || lc(p).startsWith(lc(from) + '\\') ? to + p.slice(from.length) : p);
       st.files = Object.fromEntries(Object.entries(st.files).map(([k, v]) => [move(k), v]));
       st.dirs = st.dirs.map(move);
@@ -91,7 +91,7 @@
       return to;
     },
     delete_to_trash: ({ path }) => {
-      const p = exists(path) ?? fail(`Not found: ${path}`);
+      const p = exists(path) ?? fail(`Não encontrado: ${path}`);
       const inside = (k) => lc(k) === lc(p) || lc(k).startsWith(lc(p) + '\\');
       st.trash.push(p);
       st.files = Object.fromEntries(Object.entries(st.files).filter(([k]) => !inside(k)));
@@ -127,6 +127,7 @@
       return id;
     },
     unregisterCallback: (id) => callbacks.delete(id),
+    convertFileSrc: (path, protocol = 'asset') => `http://${protocol}.localhost/${encodeURIComponent(path)}`,
     invoke: async (cmd, args = {}) => {
       const run = commands[cmd] ?? fail(`fake-tauri: no command ${cmd}`);
       return run(args);

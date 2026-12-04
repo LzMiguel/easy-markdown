@@ -58,7 +58,7 @@ pub fn run() {
         .run(tauri::generate_context!())
         .unwrap_or_else(|e| {
             // nothing to propagate to at startup: log it where Windows can show it
-            eprintln!("Easy Markdown could not start: {e}");
+            eprintln!("O Easy Markdown não conseguiu iniciar: {e}");
             std::process::exit(1);
         });
 }

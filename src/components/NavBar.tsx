@@ -1,17 +1,14 @@
 import { useState, type ComponentType, type KeyboardEvent } from 'react';
-import {
-  Bold, Code, FileDown, Folder, Heading, Image, Italic, Link, List, ListChecks, ListOrdered, Menu as MenuIcon,
-  Quote, Redo2, Strikethrough, Table, Undo2,
-} from 'lucide-react';
+import { IconArrowBackUp, IconArrowForwardUp, IconBold, IconCode, IconFileDownload, IconFolder, IconHeading, IconItalic, IconLink, IconList, IconListCheck, IconListNumbers, IconMenu2, IconPhoto, IconQuote, IconStrikethrough, IconTable } from '@tabler/icons-react';
 import type { FormatKind } from '../format';
 import { SHORTCUTS } from './Editor';
 import { IconButton } from './ui';
 
 type Icon = ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
 const GROUPS: [FormatKind, string, Icon][][] = [
-  [['bold', 'Bold', Bold], ['italic', 'Italic', Italic], ['heading', 'Heading', Heading], ['strike', 'Strikethrough', Strikethrough]],
-  [['ul', 'Bulleted list', List], ['ol', 'Numbered list', ListOrdered], ['check', 'Task list', ListChecks]],
-  [['quote', 'Quote', Quote], ['code', 'Code', Code], ['table', 'Table', Table], ['link', 'Link', Link], ['image', 'Image', Image]],
+  [['bold', 'Negrito', IconBold], ['italic', 'Itálico', IconItalic], ['heading', 'Título', IconHeading], ['strike', 'Tachado', IconStrikethrough]],
+  [['ul', 'Lista com marcadores', IconList], ['ol', 'Lista numerada', IconListNumbers], ['check', 'Lista de tarefas', IconListCheck]],
+  [['quote', 'Citação', IconQuote], ['code', 'Código', IconCode], ['table', 'Tabela', IconTable], ['link', 'Link', IconLink], ['image', 'Imagem', IconPhoto]],
 ];
 
 export function NavBar(props: {
@@ -45,11 +42,11 @@ export function NavBar(props: {
 
   return (
     <header className="navbar">
-      <IconButton variant="chrome" icon={Folder} label="Files" pressed={props.explorerOpen} onClick={props.onExplorer} />
-      <div className="toolbar" role="toolbar" aria-label="Formatting" onKeyDown={onKey}>
+      <IconButton variant="chrome" icon={IconFolder} label="Arquivos" pressed={props.explorerOpen} onClick={props.onExplorer} />
+      <div className="toolbar" role="toolbar" aria-label="Formatação" onKeyDown={onKey}>
         <div className="grp">
-          <TB {...tab()} icon={Undo2} label="Undo" shortcut="Ctrl+Z" disabled={!props.canUndo} onClick={props.onUndo} />
-          <TB {...tab()} icon={Redo2} label="Redo" shortcut="Ctrl+Y" disabled={!props.canRedo} onClick={props.onRedo} />
+          <TB {...tab()} icon={IconArrowBackUp} label="Desfazer" shortcut="Ctrl+Z" disabled={!props.canUndo} onClick={props.onUndo} />
+          <TB {...tab()} icon={IconArrowForwardUp} label="Refazer" shortcut="Ctrl+Y" disabled={!props.canRedo} onClick={props.onRedo} />
         </div>
         {GROUPS.map((g, gi) => (
           <div className="grp" key={gi}>
@@ -60,9 +57,9 @@ export function NavBar(props: {
         ))}
       </div>
       <EditableTitle title={props.title} onRename={props.onRename} />
-      {props.dirty && <span className="dirty-dot" role="img" aria-label="Unsaved changes" title="Unsaved changes" />}
-      <IconButton variant="chrome" icon={FileDown} label="Export" onClick={props.onExport} />
-      <IconButton variant="chrome" icon={MenuIcon} label="Menu" pressed={props.menuOpen} tipSide="left" onClick={props.onMenu} />
+      {props.dirty && <span className="dirty-dot" role="img" aria-label="Alterações não salvas" title="Alterações não salvas" />}
+      <IconButton variant="chrome" icon={IconFileDownload} label="Exportar" onClick={props.onExport} />
+      <IconButton variant="chrome" icon={IconMenu2} label="Menu" pressed={props.menuOpen} tipSide="left" onClick={props.onMenu} />
     </header>
   );
 }
@@ -93,7 +90,7 @@ function EditableTitle({ title, onRename }: { title: string; onRename: (name: st
   const [editing, setEditing] = useState(false);
   if (!editing) {
     return (
-      <button type="button" className="title-btn" aria-label={`Rename file: ${title}`} title={title} onClick={() => setEditing(true)}>
+      <button type="button" className="title-btn" aria-label={`Renomear arquivo: ${title}`} title={title} onClick={() => setEditing(true)}>
         {title}
       </button>
     );
@@ -110,7 +107,7 @@ function EditableTitle({ title, onRename }: { title: string; onRename: (name: st
   return (
     <input
       className="input chrome title-input"
-      aria-label="File name"
+      aria-label="Nome do arquivo"
       defaultValue={title}
       autoFocus
       onFocus={(e) => e.currentTarget.select()}

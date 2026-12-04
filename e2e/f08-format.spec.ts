@@ -15,7 +15,7 @@ test.describe('F08 format with the toolbar or a shortcut', () => {
     await openNotes(page);
     await openFile(page, 'Welcome.md');
     await selectFirstWord(page, 3); // "Some"
-    await page.getByRole('button', { name: 'Bold' }).click();
+    await page.getByRole('button', { name: 'Negrito' }).click();
     await expect(editor(page)).toContainText('**Some** **bold** text.');
   });
 
@@ -25,9 +25,9 @@ test.describe('F08 format with the toolbar or a shortcut', () => {
     await editor(page).click();
     await page.keyboard.press('Control+End');
     await page.keyboard.press('Control+b');
-    await expect(editor(page)).toContainText('**bold text**');
+    await expect(editor(page)).toContainText('**texto em negrito**');
     await page.keyboard.press('Control+b');
-    await expect(editor(page)).not.toContainText('**bold text**');
+    await expect(editor(page)).not.toContainText('**texto em negrito**');
   });
 
   test('F08-E2 undo and redo from the toolbar', async ({ page }) => {
@@ -39,9 +39,9 @@ test.describe('F08 format with the toolbar or a shortcut', () => {
     await page.keyboard.press('Control+Shift+ArrowLeft'); // "milk"
     await page.keyboard.press('Control+Shift+b');
     await expect(editor(page)).toContainText('**milk**');
-    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('button', { name: 'Desfazer' }).click();
     await expect(editor(page)).not.toContainText('**milk**');
-    await page.getByRole('button', { name: 'Redo' }).click();
+    await page.getByRole('button', { name: 'Refazer' }).click();
     await expect(editor(page)).toContainText('**milk**');
   });
 });

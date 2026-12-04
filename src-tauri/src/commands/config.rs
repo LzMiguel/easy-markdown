@@ -23,8 +23,8 @@ struct Config {
 }
 
 fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app.path().app_config_dir().map_err(|e| format!("No config folder: {e}"))?;
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Can't create \"{}\": {e}", dir.display()))?;
+    let dir = app.path().app_config_dir().map_err(|e| format!("Sem pasta de configuração: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Não foi possível criar \"{}\": {e}", dir.display()))?;
     Ok(dir.join("config.json"))
 }
 
@@ -39,7 +39,7 @@ fn load(app: &AppHandle) -> Config {
 
 fn save(app: &AppHandle, c: &Config) -> Result<(), String> {
     let bytes = serde_json::to_vec_pretty(c).map_err(|e| e.to_string())?;
-    atomic_write(&config_path(app)?, &bytes).map_err(|e| format!("Can't save settings: {e}"))
+    atomic_write(&config_path(app)?, &bytes).map_err(|e| format!("Não foi possível salvar as configurações: {e}"))
 }
 
 pub fn push_recent(list: &mut Vec<Recent>, path: &Path, is_dir: bool) {

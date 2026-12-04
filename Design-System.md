@@ -12,6 +12,8 @@
 
 Todos os componentes devem consumir variáveis semânticas (`--bg-primary`, `--text-primary`, etc.), nunca cores hexadecimais hardcoded. Isso garante alternância imediata entre Light/Dark na Fase 1 e viabiliza temas editáveis pelo usuário na Fase 3.
 
+> **Estado atual:** o código ainda usa os tokens `--c-*` de `src/tokens.css`, cada cor escrita uma vez como `light-dark(claro, escuro)`; o tema só troca o `color-scheme`. As tabelas abaixo são o **alvo** da etapa 5 da Fase 1.5 (Tailwind CSS v4 + tokens).
+
 ### Tema Dark (Padrão)
 
 | Token              | Valor     | Uso                                |
@@ -44,21 +46,33 @@ Todos os componentes devem consumir variáveis semânticas (`--bg-primary`, `--t
 
 ## 3. Tipografia
 
-- **UI / Interface:** `'Inter', 'Segoe UI', system-ui, sans-serif` (12px–13px para controles, 11px para status bar).
+- **UI / Interface:** `'JetBrains Mono'` (empacotada via `@fontsource-variable/jetbrains-mono`, funciona offline), 13px para controles, 11px para status bar com `tabular-nums`.
 - **Editor (CodeMirror 6):** `'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace` (14px, line-height `1.65`).
-- **Preview (Prose):** `'Inter', 'Segoe UI', system-ui, sans-serif` (15px, line-height `1.7`, max-width `78ch` centralizado no modo preview-only).
+- **Preview (Prose):** `system-ui, 'Segoe UI', sans-serif` (15px, line-height `1.7`, max-width `78ch` centralizado no modo preview-only). Código dentro do preview em JetBrains Mono.
 
 ## 4. Layout e Dimensões
 
 - **Toolbar Superior:** Altura `40px`, borda inferior `1px solid var(--border-subtle)`.
-- **Sidebar Esquerda:** Largura padrão `240px` (redimensionável entre `180px` e `400px`, retrátil via `Ctrl+B` ou botão).
+- **Sidebar Esquerda:** Largura padrão `240px` (redimensionável entre `180px` e `400px`, retrátil pelo botão _Arquivos_ da toolbar; `Ctrl+B` é negrito).
 - **Divisor Split-Screen:** Handle de `4px` com linha central de `1px` que destaca em `--accent-primary` no hover/drag.
 - **Status Bar Inferior:** Altura `26px`, fonte `11px` tabular-nums para contadores.
 - **Raios de Borda:** `6px` para botões e inputs, `8px` para modais, `4px` para badges/atalhos (`kbd`).
 
 ## 5. Padrões de Interação
 
-- **Ícones:** `lucide-react`, tamanho `16px` na toolbar/sidebar e `14px` na status bar, `strokeWidth={1.75}`.
+- **Ícones:** `@tabler/icons-react`, tamanho `16px` na toolbar/sidebar e `14px` na status bar, traço `1.75` (regra global `svg.tabler-icon` em `app.css`). Arquivos Markdown na árvore usam `IconMarkdown`.
 - **Tooltips:** Obrigatórios em todos os botões de ícone da toolbar, exibindo nome da ação + atalho (ex: `Negrito (Ctrl+B)`).
-- **Feedback de Salvamento:** Ponto âmbar (`--status-warning`) ao lado do nome do arquivo quando houver alterações pendentes; some ao salvar.
+- **Feedback de Salvamento:** Ponto ao lado do nome do arquivo quando houver alterações pendentes; some ao salvar. Hoje usa a cor do texto da barra, porque o âmbar (`--status-warning`) não atinge contraste 3:1 sobre as barras; revisar quando as barras mudarem de cor (§6).
 - **Estados Vazios:** Quando nenhuma pasta/arquivo estiver aberto, exibir tela inicial limpa com 3 ações diretas: _Novo Arquivo_, _Abrir Arquivo_, _Abrir Pasta_ + lista de recentes.
+
+## 6. Pendências Visuais (auditoria de 2026-12-03)
+
+Uma auditoria pelos dez princípios de Dieter Rams deu **16/30** à interface. Fluxos, acessibilidade e textos estão bons; a camada visual ainda não segue este documento, e o chrome compete com o texto. Fazer junto com a etapa 5 da Fase 1.5, nesta ordem:
+
+1. **Chrome discreto:** navbar e status bar em `--bg-secondary` com borda de 1px; o acento fica só para foco e item ativo. Hoje a status bar tem fundo azul cheio e a navbar é escura também no tema claro (`app.css`, `.statusbar`; `--c-chrome`).
+2. **Um sistema só:** medidas da §4 (navbar 40px, status bar 26px/11px) e escala de 4px, sem os valores avulsos 2px, 6px, 28px e 44px que existem em `app.css`.
+3. **Sem becos sem saída:** o Menu precisa abrir mesmo com a barra superior escondida (hoje só abre pela navbar). Trocar os três modos sobrepostos (Pré-visualização, Modo leitura, Modo foco) por um controle segmentado **Editor | Dividido | Preview**.
+4. **Menos elementos:** remover o "Exportar" duplicado (navbar e menu) e o CSS sem uso (`.drop-hint`, `.is-dragging`, `.trash-link`, `.trash-list`, `.mr .badge`, `.link`, `.fatal pre`).
+5. **Estado de carregamento:** barra fina indeterminada ao abrir pasta ou arquivo.
+
+Manter: navegação por teclado (árvore, toolbar com tabindex rotativo), `:focus-visible`, `prefers-reduced-motion`, Cancelar focado em ações destrutivas e os textos em português.

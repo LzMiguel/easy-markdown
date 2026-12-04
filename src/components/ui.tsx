@@ -1,5 +1,5 @@
-import { useEffect, useRef, type ComponentType, type ReactNode } from 'react';
-import { Info, CircleAlert } from 'lucide-react';
+import { useEffect, useRef, type ComponentType } from 'react';
+import { IconAlertCircle, IconInfoCircle } from '@tabler/icons-react';
 
 type IconProps = { size?: number; 'aria-hidden'?: boolean };
 
@@ -40,7 +40,7 @@ export type ConfirmState = {
   confirm: string;
   danger?: boolean;
   onConfirm: () => void;
-  /** Optional middle choice, e.g. "Don't save". */
+  /** Optional middle choice, e.g. "Não salvar". */
   alt?: { label: string; run: () => void };
   /** Called on Cancel or Esc. */
   onCancel?: () => void;
@@ -55,14 +55,15 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmState; onClose
     if (!state && d.open) d.close();
   }, [state]);
   return (
-    <dialog ref={ref} className="modal" aria-labelledby="confirm-title" onClose={onClose} onCancel={() => { state?.onCancel?.(); onClose(); }}>
+    // no onClose here: the native close event arrives late and could clear a question asked in the meantime
+    <dialog ref={ref} className="modal" aria-labelledby="confirm-title" onCancel={() => { state?.onCancel?.(); onClose(); }}>
       {state && (
         <>
           <h2 id="confirm-title">{state.title}</h2>
           <p>{state.body}</p>
           <div className="acts">
             {/* destructive: start on Cancel */}
-            <button type="button" className="btn secondary" autoFocus={state.danger} onClick={() => { state.onCancel?.(); onClose(); }}>Cancel</button>
+            <button type="button" className="btn secondary" autoFocus={state.danger} onClick={() => { state.onCancel?.(); onClose(); }}>Cancelar</button>
             {state.alt && (
               <button type="button" className="btn secondary" onClick={() => { state.alt!.run(); onClose(); }}>{state.alt.label}</button>
             )}
@@ -81,28 +82,21 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmState; onClose
   );
 }
 
-export type ToastState = { kind: 'info' | 'error'; text: string; action?: { label: string; run: () => void }; sticky?: boolean } | null;
+export type ToastState = { kind: 'info' | 'error'; text: string; sticky?: boolean } | null;
 
 export function Toast({ state, onClose }: { state: ToastState; onClose: () => void }) {
   useEffect(() => {
-    if (!state || state.action || state.sticky) return;
+    if (!state || state.sticky) return;
     const t = setTimeout(onClose, 5000);
     return () => clearTimeout(t);
   }, [state, onClose]);
   if (!state) return null;
-  const Icon = state.kind === 'error' ? CircleAlert : Info;
+  const Icon = state.kind === 'error' ? IconAlertCircle : IconInfoCircle;
   return (
     <div className="toast" role={state.kind === 'error' ? 'alert' : 'status'}>
       <Icon size={18} aria-hidden />
       <span>{state.text}</span>
-      {state.action && (
-        <button type="button" className="btn ghost" onClick={() => { state.action!.run(); onClose(); }}>{state.action.label}</button>
-      )}
-      <button type="button" className="btn ghost" aria-label="Dismiss" onClick={onClose}>✕</button>
+      <button type="button" className="btn ghost" aria-label="Fechar aviso" onClick={onClose}>✕</button>
     </div>
   );
-}
-
-export function Banner({ children }: { children: ReactNode }) {
-  return <div className="banner">{children}</div>;
 }

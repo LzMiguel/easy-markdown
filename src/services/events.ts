@@ -23,7 +23,4 @@ export const onCloseRequested = (canClose: () => Promise<boolean>): Promise<Unli
   });
 };
 
-/** For the "close anyway" path after the user answered the unsaved-changes prompt. */
-export const closeWindow = () => getCurrentWindow().destroy();
-
 export const isTauri = () => '__TAURI_INTERNALS__' in window;

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ChevronDown, ChevronRight, FilePlus, FileText, Folder, FolderOpen, FolderPlus, Pencil, Trash2, X } from 'lucide-react';
+import { IconChevronDown, IconChevronRight, IconFilePlus, IconFolder, IconFolderOpen, IconFolderPlus, IconMarkdown, IconPencil, IconTrash, IconX } from '@tabler/icons-react';
 import { basename, samePath, type FileNode } from '../services/fs';
 import { IconButton } from './ui';
 
@@ -88,30 +88,30 @@ export function Explorer(props: {
   };
 
   return (
-    <aside className="slide explorer" aria-label="Files">
+    <aside className="slide explorer" aria-label="Arquivos">
       <div className="slide-hd">
-        <IconButton variant="panel" icon={FilePlus} label="New file" disabled={!props.root} onClick={() => props.onCreate('file')} />
-        <IconButton variant="panel" icon={FolderPlus} label="New folder" disabled={!props.root} onClick={() => props.onCreate('folder')} />
-        <IconButton variant="panel" icon={Trash2} label="Move to Recycle Bin" disabled={!props.root || !target} onClick={() => target && props.onTrash(target)} />
-        <IconButton variant="panel" icon={Pencil} label="Rename" disabled={!props.root || !target} onClick={() => target && props.onRenameStart(target)} />
-        <IconButton variant="panel" icon={X} label="Close files" className="close" onClick={props.onClose} />
+        <IconButton variant="panel" icon={IconFilePlus} label="Novo arquivo" disabled={!props.root} onClick={() => props.onCreate('file')} />
+        <IconButton variant="panel" icon={IconFolderPlus} label="Nova pasta" disabled={!props.root} onClick={() => props.onCreate('folder')} />
+        <IconButton variant="panel" icon={IconTrash} label="Mover para a Lixeira" disabled={!props.root || !target} onClick={() => target && props.onTrash(target)} />
+        <IconButton variant="panel" icon={IconPencil} label="Renomear" disabled={!props.root || !target} onClick={() => target && props.onRenameStart(target)} />
+        <IconButton variant="panel" icon={IconX} label="Fechar arquivos" className="close" onClick={props.onClose} />
       </div>
       {!props.root ? (
         <div className="empty-note">
-          <p>No folder open.</p>
-          <button type="button" className="btn secondary" onClick={props.onOpenFolder}><FolderOpen size={16} aria-hidden /> Open folder</button>
+          <p>Nenhuma pasta aberta.</p>
+          <button type="button" className="btn secondary" onClick={props.onOpenFolder}><IconFolderOpen size={16} aria-hidden /> Abrir pasta</button>
         </div>
       ) : (
         <>
           <div className="ws-name" title={props.root}>{basename(props.root) || props.root}</div>
-          {rows.length === 0 && <p className="empty-note">This folder has no Markdown files yet.</p>}
-          <ul role="tree" aria-label="Files" className="tree" onKeyDown={onKey}>
+          {rows.length === 0 && <p className="empty-note">Esta pasta ainda não tem arquivos Markdown.</p>}
+          <ul role="tree" aria-label="Arquivos" className="tree" onKeyDown={onKey}>
             {rows.map(({ node: n, level, empty }) => {
               const pad = { paddingLeft: `calc(var(--space-2) + ${level - 1} * var(--space-4))` };
-              if (empty) return <li key={n.path} className="ti empty" role="none" style={pad}>Empty</li>;
+              if (empty) return <li key={n.path} className="ti empty" role="none" style={pad}>Vazia</li>;
               const open = props.expanded.has(n.path);
-              const Chevron = open ? ChevronDown : ChevronRight;
-              const Icon = n.isDir ? (open ? FolderOpen : Folder) : FileText;
+              const Chevron = open ? IconChevronDown : IconChevronRight;
+              const Icon = n.isDir ? (open ? IconFolderOpen : IconFolder) : IconMarkdown;
               const isCurrent = !!props.currentPath && samePath(n.path, props.currentPath);
               return (
                 <li
@@ -151,7 +151,7 @@ function RenameInput({ name, isFile, onDone }: { name: string; isFile: boolean; 
   return (
     <input
       className="input"
-      aria-label="New name"
+      aria-label="Novo nome"
       defaultValue={name}
       autoFocus
       // select the name without the extension, like Explorer does

@@ -10,10 +10,10 @@ export type Change = { from: number; to?: number; insert: string };
 export type Result = { changes: Change[]; anchor: number; head: number };
 
 const WRAP: Partial<Record<FormatKind, [string, string]>> = {
-  bold: ['**', 'bold text'],
-  italic: ['_', 'italic text'],
-  strike: ['~~', 'struck text'],
-  code: ['`', 'code'],
+  bold: ['**', 'texto em negrito'],
+  italic: ['_', 'texto em itálico'],
+  strike: ['~~', 'texto tachado'],
+  code: ['`', 'código'],
 };
 
 // Detects any existing prefix of that kind (ul must not match a task list item)
@@ -87,7 +87,7 @@ export function computeFormat(doc: string, from: number, to: number, kind: Forma
       const urlAt = from + bang.length + sel.length + 3;
       return { changes: [{ from, to, insert }], anchor: urlAt, head: urlAt + url.length };
     }
-    const label = kind === 'image' ? 'image description' : 'link text';
+    const label = kind === 'image' ? 'descrição da imagem' : 'texto do link';
     return { changes: [{ from, insert: `${bang}[${label}](${url})` }], anchor: from + bang.length + 1, head: from + bang.length + 1 + label.length };
   }
 
@@ -97,9 +97,9 @@ export function computeFormat(doc: string, from: number, to: number, kind: Forma
   if (lineEnd === -1) lineEnd = doc.length;
   const lineEmpty = doc.slice(lineStart, lineEnd).trim() === '';
   const lead = lineEmpty ? '' : '\n\n';
-  const table = '| Column | Column |\n| --- | --- |\n| Cell | Cell |\n';
+  const table = '| Coluna | Coluna |\n| --- | --- |\n| Célula | Célula |\n';
   const at = lineEmpty ? lineStart : lineEnd;
-  return { changes: [{ from: at, to: lineEmpty ? lineEnd : at, insert: lead + table }], anchor: at + lead.length + 2, head: at + lead.length + 8 };
+  return { changes: [{ from: at, to: lineEmpty ? lineEnd : at, insert: lead + table }], anchor: at + lead.length + 2, head: at + lead.length + 2 + 'Coluna'.length };
 }
 
 /** Apply a Result to a string: used by the tests (CodeMirror applies changes itself). */

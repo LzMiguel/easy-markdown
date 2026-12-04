@@ -1,7 +1,7 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-type FakeFile = { content: string; mtime: number };
+type FakeFile = { content: string; mtime: number; lossy?: boolean };
 type FakeState = {
   files: Record<string, FakeFile>;
   dirs: string[];
@@ -35,11 +35,11 @@ export const test = base.extend({
 export { expect };
 
 export const NOTES = 'C:\\notes';
-export const editor = (page: Page) => page.getByRole('textbox', { name: 'Markdown source' });
-export const files = (page: Page) => page.getByRole('complementary', { name: 'Files' });
-export const tree = (page: Page) => page.getByRole('tree', { name: 'Files' });
+export const editor = (page: Page) => page.getByRole('textbox', { name: 'Código Markdown' });
+export const files = (page: Page) => page.getByRole('complementary', { name: 'Arquivos' });
+export const tree = (page: Page) => page.getByRole('tree', { name: 'Arquivos' });
 export const item = (page: Page, name: string) => tree(page).getByRole('treeitem', { name, exact: true });
-export const preview = (page: Page) => page.getByRole('document', { name: 'Preview' });
+export const preview = (page: Page) => page.getByRole('document', { name: 'Pré-visualização' });
 export const saveState = (page: Page) => page.locator('.save-state'); // status text, no role
 
 export const fake = (page: Page) => page.evaluate(() => window.__fake.state());
@@ -68,9 +68,9 @@ export async function typeAtEnd(page: Page, text: string) {
 
 export async function setAutosave(page: Page, on: boolean) {
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  const row = page.getByRole('button', { name: /^Auto-save/ });
-  if ((await row.textContent())?.includes(on ? 'Off' : 'On')) await row.click();
-  await page.getByRole('button', { name: 'Close menu' }).click();
+  const row = page.getByRole('button', { name: /^Salvamento automático/ });
+  if ((await row.textContent())?.includes(on ? 'Desligado' : ': Ligado')) await row.click();
+  await page.getByRole('button', { name: 'Fechar menu' }).click();
 }
 
 export async function expectNoA11yViolations(page: Page) {

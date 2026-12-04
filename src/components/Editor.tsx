@@ -48,7 +48,7 @@ const highlight = HighlightStyle.define([
 const theme = EditorView.theme({
   '&': { height: '100%', background: 'var(--c-bg)', color: 'var(--c-text)' },
   '&.cm-focused': { outline: 'none' },
-  '.cm-scroller': { font: 'var(--text-base)', overflow: 'auto' },
+  '.cm-scroller': { font: 'var(--text-editor)', overflow: 'auto' },
   '.cm-content': {
     maxWidth: 'var(--doc-max-w)', margin: '0 auto', padding: 'var(--space-4) var(--pane-pad-x) var(--space-7)',
     caretColor: 'var(--c-accent)',
@@ -85,9 +85,9 @@ export function Editor({ fileId, initial, events, viewRef }: {
     markdown({ base: markdownLanguage }), // GFM: tables, strikethrough, task lists
     syntaxHighlighting(highlight),
     EditorView.lineWrapping,
-    placeholder('Start writing…'),
+    placeholder('Comece a escrever…'),
     theme,
-    EditorView.contentAttributes.of({ 'aria-label': 'Markdown source' }),
+    EditorView.contentAttributes.of({ 'aria-label': 'Código Markdown' }),
     EditorView.updateListener.of((u) => {
       if (u.docChanged) ev.current.onChange(u.state.doc.toString());
       if (u.docChanged || u.selectionSet) {

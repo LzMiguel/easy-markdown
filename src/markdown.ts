@@ -1,9 +1,22 @@
 import MarkdownIt from 'markdown-it';
 import taskLists from 'markdown-it-task-lists';
 import DOMPurify from 'dompurify';
+import { fileUrl } from './services/fs';
 
 // GFM-ish: raw HTML allowed (GFM does), so every render goes through DOMPurify
 const md = new MarkdownIt({ html: true, linkify: true }).use(taskLists);
+
+let imgBase: string | null = null; // folder of the open file: relative images resolve there
+
+/** A relative or Windows-absolute image path as a loadable URL; null leaves the src as written. */
+function localImage(src: string): string | null {
+  if (!imgBase || !src) return null;
+  let path: string;
+  try { path = decodeURI(src); } catch { return null; }
+  if (/^[a-z]:[\\/]/i.test(path)) return fileUrl(path); // C:\img.png
+  if (/^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(path)) return null; // http:, data:, //host, #anchor
+  return fileUrl(`${imgBase}\\${path.replace(/\//g, '\\')}`);
+}
 
 let hooked = false;
 function purifier() {
@@ -14,6 +27,12 @@ function purifier() {
         node.setAttribute('target', '_blank');
         node.setAttribute('rel', 'noopener noreferrer');
       }
+    });
+    // before the URL check, which would drop "C:/x.png"; the asset URL that replaces it passes that check
+    DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {
+      if (node.tagName !== 'IMG' || data.attrName !== 'src') return;
+      const url = localImage(data.attrValue);
+      if (url) data.attrValue = url;
     });
     hooked = true;
   }
@@ -29,7 +48,8 @@ let cache = new Map<string, string>(); // rendered block -> sanitized block, for
  * to the block (data-rel), so an edit elsewhere leaves a block's HTML unchanged and its sanitized copy is
  * reused: sanitizing a whole 50 000-word document on every pause in typing took 150-370 ms.
  */
-export function renderBlocks(text: string): Block[] {
+export function renderBlocks(text: string, baseDir: string | null = null): Block[] {
+  if (baseDir !== imgBase) { imgBase = baseDir; cache = new Map(); } // cached blocks hold image URLs for the old folder
   const env = {};
   const tokens = md.parse(text, env);
   const next = new Map<string, string>();

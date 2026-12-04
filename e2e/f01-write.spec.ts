@@ -7,7 +7,7 @@ test.describe('F01 write with a live preview', () => {
     await typeAtEnd(page, '\n## Added heading\n');
     await expect(preview(page).getByRole('heading', { name: 'Added heading' })).toBeVisible();
     await expect.poll(() => fileText(page, `${NOTES}\\Welcome.md`)).toContain('## Added heading');
-    await expect(saveState(page)).toHaveText('Saved');
+    await expect(saveState(page)).toHaveText('Salvo');
     await expectNoA11yViolations(page);
   });
 
@@ -23,13 +23,13 @@ test.describe('F01 write with a live preview', () => {
     await openFile(page, 'todo.md');
     await setAutosave(page, false);
     await typeAtEnd(page, 'unsaved line');
-    await expect(page.getByRole('img', { name: 'Unsaved changes' })).toBeVisible();
-    await expect(saveState(page)).toHaveText('Unsaved');
+    await expect(page.getByRole('img', { name: 'Alterações não salvas' })).toBeVisible();
+    await expect(saveState(page)).toHaveText('Não salvo');
     await page.waitForTimeout(1500); // longer than the autosave delay
     expect(await fileText(page, `${NOTES}\\todo.md`)).not.toContain('unsaved line');
     await page.keyboard.press('Control+s');
     await expect.poll(() => fileText(page, `${NOTES}\\todo.md`)).toContain('unsaved line');
-    await expect(page.getByRole('img', { name: 'Unsaved changes' })).toHaveCount(0);
+    await expect(page.getByRole('img', { name: 'Alterações não salvas' })).toHaveCount(0);
   });
 
   test('F01-E3 a long document stays responsive', async ({ page }) => {
