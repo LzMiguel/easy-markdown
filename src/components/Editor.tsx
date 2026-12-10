@@ -55,10 +55,12 @@ const formatKeymap = keymap.of([
 const highlight = HighlightStyle.define([
   { tag: t.heading1, font: '700 32px/40px var(--font-ui)' },
   { tag: t.heading2, font: '700 24px/32px var(--font-ui)' },
-  { tag: t.heading3, font: '600 18px/28px var(--font-ui)' },
-  { tag: [t.heading4, t.heading5, t.heading6], fontWeight: '700' },
-  { tag: t.strong, fontWeight: '700' },
-  { tag: t.emphasis, fontStyle: 'italic' },
+  { tag: t.heading3, font: '600 18px/28px var(--font-ui)', color: 'var(--heading-3)' },
+  { tag: t.heading4, fontWeight: '700', color: 'var(--heading-4)' },
+  { tag: t.heading5, fontWeight: '700', color: 'var(--heading-5)' },
+  { tag: t.heading6, fontWeight: '700', color: 'var(--text-secondary)' },
+  { tag: t.strong, fontWeight: '700', color: 'var(--emphasis)' },
+  { tag: t.emphasis, fontStyle: 'italic', color: 'var(--emphasis)' },
   { tag: t.strikethrough, textDecoration: 'line-through' },
   { tag: t.monospace, fontFamily: 'var(--font-mono)', fontSize: '0.875em' },
   {
@@ -66,7 +68,7 @@ const highlight = HighlightStyle.define([
     color: 'var(--text-secondary)',
   },
   { tag: [t.link, t.url], color: 'var(--accent-primary)' },
-  { tag: t.quote, color: 'var(--text-secondary)' },
+  { tag: t.quote, color: 'var(--quote)', fontStyle: 'italic' },
 ])
 
 const theme = EditorView.theme({
@@ -84,7 +86,7 @@ const theme = EditorView.theme({
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection':
     {
       background:
-        'color-mix(in srgb, var(--accent-primary) 22%, transparent) !important',
+        'color-mix(in srgb, var(--accent-primary) 25%, transparent) !important',
     },
   '.cm-placeholder': { color: 'var(--text-muted)' },
 })

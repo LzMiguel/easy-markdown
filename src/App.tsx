@@ -15,7 +15,7 @@ import { Menu, type MenuView, type Theme } from './components/Menu';
 import { NavBar } from './components/NavBar';
 import { Preview, previewAnchors } from './components/Preview';
 import { StartScreen } from './components/StartScreen';
-import { ConfirmDialog, IconButton, Toast, type ConfirmState, type ToastState } from './components/ui';
+import { button, ConfirmDialog, EMPTY_NOTE, IconButton, Toast, type ConfirmState, type ToastState } from './components/ui';
 
 type View = 'editor' | 'split' | 'preview';
 type Layout = {
@@ -554,7 +554,7 @@ export default function App() {
       // a reload would throw away unsaved text
       if (import.meta.env.PROD && (e.key === 'F5' || (mod && k === 'r'))) { e.preventDefault(); return; }
       if (asking || e.key !== 'Escape') return;
-      if (menu) { setMenu(null); document.querySelector<HTMLElement>('[aria-label="Menu"].ib')?.focus(); }
+      if (menu) { setMenu(null); document.querySelector<HTMLElement>('button[aria-label="Menu"]')?.focus(); }
       else if (layout.explorer && narrow) toggle('explorer');
     };
     window.addEventListener('keydown', onKey);
@@ -640,7 +640,7 @@ export default function App() {
                 {!doc && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-bg text-muted">
                     <p>Escolha um arquivo à esquerda ou comece um novo.</p>
-                    <button type="button" className="btn primary" onClick={() => void newFile()}>Novo arquivo</button>
+                    <button type="button" className={button.primary} onClick={() => void newFile()}>Novo arquivo</button>
                   </div>
                 )}
               </div>
@@ -664,7 +664,7 @@ export default function App() {
 
               <div className={`relative col-start-3 min-w-0 overflow-auto print:block! print:overflow-visible print:bg-transparent ${showPreview ? '' : 'hidden'}`} ref={previewRef} onScroll={syncFromPreview} role="document" aria-label="Pré-visualização">
                 {text.trim() === ''
-                  ? <p className="empty-note pt-12 text-center text-[15px]/[1.7]">Nada para visualizar ainda.</p>
+                  ? <p className={`${EMPTY_NOTE} pt-12 text-center text-[15px]/[1.7]`}>Nada para visualizar ainda.</p>
                   : <Preview blocks={blocks} />}
               </div>
             </div>

@@ -12,37 +12,29 @@
 
 Todos os componentes devem consumir variáveis semânticas (`--bg-primary`, `--text-primary`, etc.), nunca cores hexadecimais hardcoded. Isso garante alternância imediata entre Light/Dark na Fase 1 e viabiliza temas editáveis pelo usuário na Fase 3.
 
-> **Estado atual:** as variáveis abaixo estão em `src/tokens.css`, cada cor escrita uma vez como `light-dark(claro, escuro)`, e são usadas pelas classes do Tailwind. Além das tabelas há `--on-accent` (texto sobre o acento) e, no tema claro, `--accent-hover` `#1D4ED8` e os `--status-*` mais escuros (contraste).
+Esquema de cores do tema [Things](https://github.com/colineckert/obsidian-things) do Obsidian (MIT). Os valores ficam só em `src/tokens.css`, cada cor escrita uma vez como `light-dark(claro, escuro)`, e são usados pelas classes do Tailwind.
 
-### Tema Dark (Padrão)
-
-| Token              | Valor     | Uso                                |
-| ------------------ | --------- | ---------------------------------- |
-| `--bg-primary`     | `#0F1117` | Fundo do editor e preview          |
-| `--bg-secondary`   | `#161922` | Sidebar, toolbar e status bar      |
-| `--bg-elevated`    | `#1E222E` | Modais, dropdowns, hover de itens  |
-| `--border-subtle`  | `#262B38` | Divisórias entre painéis (1px)     |
-| `--text-primary`   | `#E6E8EE` | Texto principal do documento       |
-| `--text-secondary` | `#949BA8` | Labels, ícones inativos, metadados |
-| `--text-muted`     | `#5E6575` | Placeholders, números de linha     |
-| `--accent-primary` | `#3B82F6` | Ações primárias, foco, item ativo  |
-| `--accent-hover`   | `#2563EB` | Hover de botões primários          |
-| `--status-success` | `#22C55E` | Arquivo salvo / sincronizado       |
-| `--status-warning` | `#F59E0B` | Alterações não salvas              |
-| `--status-danger`  | `#EF4444` | Erros / exclusão                   |
-
-### Tema Light
-
-| Token              | Valor     | Uso                             |
-| ------------------ | --------- | ------------------------------- |
-| `--bg-primary`     | `#FFFFFF` | Fundo do editor e preview       |
-| `--bg-secondary`   | `#F6F8FA` | Sidebar, toolbar e status bar   |
-| `--bg-elevated`    | `#EEF1F5` | Hover, badges, superfícies      |
-| `--border-subtle`  | `#D8DEE6` | Divisórias entre painéis (1px)  |
-| `--text-primary`   | `#181C24` | Texto principal                 |
-| `--text-secondary` | `#57606F` | Labels e ícones                 |
-| `--text-muted`     | `#8C95A6` | Placeholders e números de linha |
-| `--accent-primary` | `#2563EB` | Ações primárias e foco          |
+| Token              | Claro               | Escuro              | Uso                                |
+| ------------------ | ------------------- | ------------------- | ---------------------------------- |
+| `--bg-primary`     | `#FFFFFF`           | `#1C2127`           | Fundo do editor e preview          |
+| `--bg-secondary`   | `#F6F7F8`           | `#181C20`           | Sidebar, toolbar e status bar      |
+| `--bg-elevated`    | `#E2E5E9`           | `#2C313C`           | Hover, avisos, tooltips            |
+| `--border-subtle`  | `#EBEDF0`           | `#35393E`           | Divisórias (1px)                   |
+| `--text-primary`   | `#222222`           | `#DADADA`           | Texto principal                    |
+| `--text-secondary` | `hsl(212 10% 37%)`  | `hsl(212 15% 78%)`  | Labels, ícones, bordas de campo    |
+| `--text-muted`     | `hsl(212 10% 67%)`  | `hsl(212 15% 43%)`  | Placeholders                       |
+| `--accent-primary` | `hsl(215 75% 60%)`  | `hsl(215 75% 70%)`  | Ações primárias, foco, links       |
+| `--on-accent`      | `#1C2127`           | `#1C2127`           | Texto sobre o acento               |
+| `--status-success` | `#0CB54F`           | `#44CF6E`           | Sucesso                            |
+| `--status-warning` | `#D96C00`           | `#E9973F`           | Alterações não salvas              |
+| `--status-danger`  | `#E4374B`           | `#FB464C`           | Exclusão                           |
+| `--heading-3`      | `#2E80F2`           | `#2E80F2`           | Título 3                           |
+| `--heading-4`      | `#E5B567`           | `#E5B567`           | Título 4                           |
+| `--heading-5`      | `#E83E3E`           | `#E83E3E`           | Título 5                           |
+| `--emphasis`       | `#FF82B2`           | `#FF82B2`           | Negrito e itálico                  |
+| `--quote`          | `#3EB4BF`           | `#3EB4BF`           | Citação                            |
+| `--code-bg`        | `#ECEEF1`           | `#303540`           | Código na linha                    |
+| `--code-block-bg`  | `#F0F2F5`           | `#282C34`           | Bloco de código                    |
 
 ## 3. Tipografia
 

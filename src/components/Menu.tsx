@@ -2,7 +2,7 @@ import { useEffect, useRef, type ComponentType } from 'react';
 import { IconArrowLeft, IconClock, IconDeviceDesktop, IconDeviceFloppy, IconFileDownload, IconFileExport, IconFilePlus, IconFileText, IconFileTypeDocx, IconFileTypeHtml, IconFileTypePdf, IconFolderOpen, IconListTree, IconMoon, IconPrinter, IconSun, IconX } from '@tabler/icons-react';
 import type { Heading } from '../markdown';
 import type { ExportFormat } from '../services/export';
-import { IconButton } from './ui';
+import { EMPTY_NOTE, IconButton, SLIDE, SLIDE_HEADER } from './ui';
 
 export type MenuView = 'main' | 'export' | 'toc';
 export type Theme = 'system' | 'light' | 'dark';
@@ -52,8 +52,8 @@ export function Menu(props: {
   const busy = props.exporting !== null;
 
   return (
-    <aside className="slide menu w-70 border-l border-line" aria-label="Menu">
-      <div className="slide-hd">
+    <aside className={`${SLIDE} absolute top-0 right-0 z-30 w-70 border-l border-line shadow-panel in-[.is-narrow]:right-0`} aria-label="Menu">
+      <div className={SLIDE_HEADER}>
         <span className="ml-2 text-sm font-semibold tracking-wider uppercase">{titles[props.view]}</span>
         <IconButton variant="panel" icon={IconX} label="Fechar menu" className="ml-auto" tipSide="left" onClick={props.onClose} />
       </div>
@@ -80,13 +80,13 @@ export function Menu(props: {
             <Row icon={IconFileTypeHtml} title={props.exporting === 'html' ? 'Exportando…' : 'Página HTML'} sub="Um arquivo só, com estilos e imagens dentro." disabled={busy} onClick={() => props.onExport('html')} />
             <Row icon={IconFileTypePdf} title={props.exporting === 'pdf' ? 'Exportando…' : 'PDF'} sub="Diagramado com Typst." disabled={busy} onClick={() => props.onExport('pdf')} />
             <Row icon={IconFileTypeDocx} title={props.exporting === 'docx' ? 'Exportando…' : 'Word (.docx)'} sub="Títulos, listas, tabelas e código mantêm seus estilos." disabled={busy} onClick={() => props.onExport('docx')} />
-            <p className="empty-note">Diagramas (```mermaid) são exportados como código.</p>
+            <p className={EMPTY_NOTE}>Diagramas (```mermaid) são exportados como código.</p>
           </>
         )}
         {props.view === 'toc' && (
           <>
             {back}
-            {props.headings.length === 0 && <p className="empty-note">Ainda não há títulos neste arquivo. Comece uma linha com # para criar um.</p>}
+            {props.headings.length === 0 && <p className={EMPTY_NOTE}>Ainda não há títulos neste arquivo. Comece uma linha com # para criar um.</p>}
             <nav aria-label="Sumário">
               {props.headings.map((h) => (
                 <button

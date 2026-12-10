@@ -1,21 +1,29 @@
-/* Design-System.md §2. Components use them through Tailwind (bg-*, text-*, border-*): no raw colours in components. */
+/* Colour scheme of the Obsidian "Things" theme (MIT, github.com/colineckert/obsidian-things).
+   Components use these through Tailwind (bg-*, text-*, border-*): no raw colours in components. */
 :root {
   /* each colour is light-dark(light, dark); the theme only picks the color-scheme */
   color-scheme: light dark;
-  --bg-primary: light-dark(#ffffff, #0f1117);
-  --bg-secondary: light-dark(#f6f8fa, #161922);
-  --bg-elevated: light-dark(#eef1f5, #1e222e);
-  --border-subtle: light-dark(#d8dee6, #262b38);
-  --text-primary: light-dark(#181c24, #e6e8ee);
-  --text-secondary: light-dark(#57606f, #949ba8);
-  --text-muted: light-dark(#8c95a6, #5e6575);
-  --accent-primary: light-dark(#2563eb, #3b82f6);
-  --accent-hover: light-dark(#1d4ed8, #2563eb);
-  /* dark text on the dark theme's accent and danger: white fails 4.5:1 there */
-  --on-accent: light-dark(#ffffff, #0f1117);
-  --status-success: light-dark(#15803d, #22c55e);
-  --status-warning: light-dark(#b45309, #f59e0b);
-  --status-danger: light-dark(#dc2626, #ef4444);
+  --bg-primary: light-dark(#ffffff, #1c2127);
+  --bg-secondary: light-dark(#f6f7f8, #181c20);
+  --bg-elevated: light-dark(#e2e5e9, #2c313c);
+  --border-subtle: light-dark(#ebedf0, #35393e);
+  --text-primary: light-dark(#222222, #dadada);
+  --text-secondary: light-dark(hsl(212 10% 37%), hsl(212 15% 78%));
+  --text-muted: light-dark(hsl(212 10% 67%), hsl(212 15% 43%));
+  --accent-primary: light-dark(hsl(215 75% 60%), hsl(215 75% 70%));
+  --on-accent: #1c2127; /* dark text: white on this blue is below 4.5:1 */
+  --on-danger: light-dark(#ffffff, #1c2127);
+  --status-success: light-dark(#0cb54f, #44cf6e);
+  --status-warning: light-dark(#d96c00, #e9973f);
+  --status-danger: light-dark(#e4374b, #fb464c);
+  /* document */
+  --heading-3: #2e80f2;
+  --heading-4: #e5b567;
+  --heading-5: #e83e3e;
+  --emphasis: #ff82b2;
+  --quote: #3eb4bf;
+  --code-bg: light-dark(#eceef1, #303540);
+  --code-block-bg: light-dark(#f0f2f5, #282c34);
 }
 :root[data-theme='light'] {
   color-scheme: light;

@@ -2,7 +2,7 @@ import { useState, type ComponentType, type KeyboardEvent } from 'react';
 import { IconArrowBackUp, IconArrowForwardUp, IconBold, IconCode, IconFolder, IconHeading, IconItalic, IconLink, IconList, IconListCheck, IconListNumbers, IconMenu2, IconPhoto, IconQuote, IconStrikethrough, IconTable } from '@tabler/icons-react';
 import type { FormatKind } from '../format';
 import { SHORTCUTS } from './Editor';
-import { IconButton } from './ui';
+import { IconButton, iconButton, INPUT } from './ui';
 
 type Icon = ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
 const GROUPS: [FormatKind, string, Icon][][] = [
@@ -67,11 +67,10 @@ function TB(p: { tabIndex: number; 'data-idx': number; icon: Icon; label: string
   return (
     <button
       type="button"
-      className="ib chrome"
+      className={iconButton('below')}
       aria-label={p.label}
       aria-keyshortcuts={p.shortcut.replace('Ctrl', 'Control')}
       data-tip={`${p.label}  ${p.shortcut}`}
-      data-tip-side="below"
       data-idx={p['data-idx']}
       tabIndex={p.tabIndex}
       disabled={p.disabled}
@@ -104,7 +103,7 @@ function EditableTitle({ title, onRename }: { title: string; onRename: (name: st
   };
   return (
     <input
-      className="input ml-auto w-[min(320px,40%)]"
+      className={`${INPUT} ml-auto h-8 w-[min(320px,40%)]`}
       aria-label="Nome do arquivo"
       defaultValue={title}
       autoFocus

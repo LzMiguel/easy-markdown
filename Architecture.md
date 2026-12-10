@@ -37,7 +37,7 @@ O **Easy Markdown** usa **Tauri v2**: duas camadas que se comunicam por IPC (com
 - **Editor:** CodeMirror 6 (`@codemirror/state`, `view`, `commands`, `language`, `lang-markdown`).
 - **Preview:** `unified` (`remark-parse` + `remark-gfm` → `remark-rehype` → `rehype-raw`), sanitizado com `rehype-sanitize` (schema do GitHub), bloco a bloco com cache por bloco.
 - **Estado:** `useState` + refs em `App.tsx`.
-- **Estilo:** Tailwind CSS v4 (sem Preflight). Utilitários nos componentes; `src/app.css` mapeia o tema e guarda só o que se repete ou não aceita classe (`.md`, tooltip). Cores em `src/tokens.css` (variáveis semânticas, cada uma em `light-dark()`).
+- **Estilo:** Tailwind CSS v4 (sem Preflight). Utilitários nos próprios componentes (o que se repete são constantes em `components/ui.tsx`); `src/app.css` tem só o tema e as regras globais, sem `@apply` de componentes. Cores em `src/tokens.css` (variáveis semânticas, cada uma em `light-dark()`).
 - **Ícones:** `@tabler/icons-react` (traço 1.75).
 - **Fonte:** JetBrains Mono empacotada (`@fontsource-variable/jetbrains-mono`) na interface e no editor; preview em fonte proporcional.
 - **Idioma da interface:** português do Brasil.

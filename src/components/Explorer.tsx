@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { IconChevronDown, IconChevronRight, IconFilePlus, IconFolder, IconFolderOpen, IconFolderPlus, IconMarkdown, IconPencil, IconTrash, IconX } from '@tabler/icons-react';
 import { basename, samePath, type FileNode } from '../services/fs';
-import { IconButton } from './ui';
+import { button, EMPTY_NOTE, IconButton, INPUT, SLIDE, SLIDE_HEADER } from './ui';
 
 type Row = { node: FileNode; level: number; empty?: boolean };
 
@@ -90,8 +90,8 @@ export function Explorer(props: {
   };
 
   return (
-    <aside className="slide explorer w-60 border-r border-line" aria-label="Arquivos">
-      <div className="slide-hd">
+    <aside className={`${SLIDE} w-60 border-r border-line in-[.is-narrow]:left-0`} aria-label="Arquivos">
+      <div className={SLIDE_HEADER}>
         <IconButton variant="panel" icon={IconFilePlus} label="Novo arquivo" disabled={!props.root} onClick={() => props.onCreate('file')} />
         <IconButton variant="panel" icon={IconFolderPlus} label="Nova pasta" disabled={!props.root} onClick={() => props.onCreate('folder')} />
         <IconButton variant="panel" icon={IconTrash} label="Mover para a Lixeira" disabled={!props.root || !target} onClick={() => target && props.onTrash(target)} />
@@ -99,14 +99,14 @@ export function Explorer(props: {
         <IconButton variant="panel" icon={IconX} label="Fechar arquivos" className="ml-auto" onClick={props.onClose} />
       </div>
       {!props.root ? (
-        <div className="empty-note">
+        <div className={EMPTY_NOTE}>
           <p>Nenhuma pasta aberta.</p>
-          <button type="button" className="btn secondary" onClick={props.onOpenFolder}><IconFolderOpen size={16} aria-hidden /> Abrir pasta</button>
+          <button type="button" className={button.secondary} onClick={props.onOpenFolder}><IconFolderOpen size={16} aria-hidden /> Abrir pasta</button>
         </div>
       ) : (
         <>
           <div className="truncate px-4 py-2 text-sm font-semibold" title={props.root}>{basename(props.root) || props.root}</div>
-          {rows.length === 0 && <p className="empty-note">Esta pasta ainda não tem arquivos Markdown.</p>}
+          {rows.length === 0 && <p className={EMPTY_NOTE}>Esta pasta ainda não tem arquivos Markdown.</p>}
           <ul role="tree" aria-label="Arquivos" className="m-0 flex-1 list-none overflow-auto px-0 py-1" onKeyDown={onKey}>
             {rows.map(({ node: n, level, empty }) => {
               const pad = { paddingLeft: 8 + (level - 1) * 16 };
@@ -152,7 +152,7 @@ function RenameInput({ name, isFile, onDone }: { name: string; isFile: boolean; 
   const finish = (v: string | null) => { if (!done.current) { done.current = true; onDone(v); } };
   return (
     <input
-      className="input h-6 min-w-0 flex-1"
+      className={`${INPUT} h-6 min-w-0 flex-1`}
       aria-label="Novo nome"
       defaultValue={name}
       autoFocus
