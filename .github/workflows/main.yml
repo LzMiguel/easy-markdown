@@ -1,0 +1,62 @@
+name: Build & Release Windows
+
+on:
+  push:
+    branches:
+      - release
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Instalar Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache do Cargo
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Baixar sidecars (Pandoc e Typst)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "src-tauri/binaries"
+
+          # Pandoc 3.14
+          Invoke-WebRequest -Uri "https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-windows-x86_64.zip" -OutFile "pandoc.zip"
+          Expand-Archive -Path "pandoc.zip" -DestinationPath "pandoc_tmp" -Force
+          $pandocExe = Get-ChildItem -Path "pandoc_tmp" -Filter "pandoc.exe" -Recurse | Select-Object -First 1
+          Copy-Item $pandocExe.FullName "src-tauri/binaries/pandoc-x86_64-pc-windows-msvc.exe"
+
+          # Typst 0.15.1
+          Invoke-WebRequest -Uri "https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-pc-windows-msvc.zip" -OutFile "typst.zip"
+          Expand-Archive -Path "typst.zip" -DestinationPath "typst_tmp" -Force
+          $typstExe = Get-ChildItem -Path "typst_tmp" -Filter "typst.exe" -Recurse | Select-Object -First 1
+          Copy-Item $typstExe.FullName "src-tauri/binaries/typst-x86_64-pc-windows-msvc.exe"
+
+      - name: Instalar dependências do frontend
+        run: npm ci
+
+      - name: Build Tauri e publicar Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: 'Easy Markdown v__VERSION__'
+          releaseBody: 'Instaladores do Easy Markdown para Windows (NSIS e MSI).'
+          releaseDraft: false
+          prerelease: false
