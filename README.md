@@ -1,3 +1,4 @@
+<div align="center">
 # Easy Markdown
 
 Editor de Markdown desktop para Windows, offline e rápido, com preview e exportação para HTML, Word e PDF.
@@ -8,6 +9,8 @@ Editor de Markdown desktop para Windows, offline e rápido, com preview e export
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![CodeMirror 6](https://img.shields.io/badge/CodeMirror-6-D30707)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)
+
+</div>
 
 O Easy Markdown edita os `.md` direto nas suas pastas do Windows, num app nativo leve (Tauri + WebView2), e funciona 100% offline, inclusive a exportação.
 
@@ -41,17 +44,17 @@ Algumas escolhas que fazem diferença no uso real:
 
 ## Stack
 
-| Camada     | Tecnologias                                                     |
-| ---------- | --------------------------------------------------------------- |
-| Desktop    | Tauri 2, Rust 2024, WebView2                                    |
-| Interface  | React 19, TypeScript (strict, zero `any`), Vite                 |
-| Editor     | CodeMirror 6 com `lang-markdown`                                |
-| Preview    | unified (remark + rehype) + rehype-sanitize                     |
-| Exportação | Pandoc e Typst como sidecars                                    |
-| Rust       | `notify` (watcher), `trash`, `dunce`, `tokio`, `serde`          |
+| Camada     | Tecnologias                                                       |
+| ---------- | ----------------------------------------------------------------- |
+| Desktop    | Tauri 2, Rust 2024, WebView2                                      |
+| Interface  | React 19, TypeScript (strict, zero `any`), Vite                   |
+| Editor     | CodeMirror 6 com `lang-markdown`                                  |
+| Preview    | unified (remark + rehype) + rehype-sanitize                       |
+| Exportação | Pandoc e Typst como sidecars                                      |
+| Rust       | `notify` (watcher), `trash`, `dunce`, `tokio`, `serde`            |
 | Visual     | Tailwind CSS v4 com `light-dark()`, ícones Tabler, JetBrains Mono |
-| Testes     | Vitest + Testing Library (jsdom), `cargo test`                  |
-| Lint       | oxlint (`.oxlintrc.json`), `cargo clippy` e `cargo fmt`         |
+| Testes     | Vitest + Testing Library (jsdom), `cargo test`                    |
+| Lint       | oxlint (`.oxlintrc.json`), `cargo clippy` e `cargo fmt`           |
 
 ## Arquitetura
 
