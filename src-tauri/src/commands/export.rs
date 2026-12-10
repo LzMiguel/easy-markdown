@@ -16,7 +16,7 @@ use crate::services::scope::Scope;
 const TIMEOUT: Duration = Duration::from_secs(120);
 const READER: &str = "gfm+tex_math_dollars";
 
-pub const HTML_CSS: &str = "body{font:16px/1.7 'Segoe UI',system-ui,sans-serif;color:#181c24;max-width:78ch;margin:40px auto;padding:0 24px}\
+pub const HTML_CSS: &str = "body{font:16px/1.7 'Segoe UI',system-ui,sans-serif;color:#181c24;max-width:90%;margin:40px auto;padding:0 24px}\
 h1,h2{border-bottom:1px solid #d8dee6;padding-bottom:4px}code,pre{font-family:'Cascadia Code',Consolas,monospace;font-size:14px;background:#eef1f5;border-radius:4px}\
 code{padding:1px 4px}pre{padding:12px;overflow:auto}pre code{padding:0}blockquote{margin:0;padding-left:12px;border-left:3px solid #d8dee6;color:#57606f}\
 table{border-collapse:collapse}th,td{border:1px solid #d8dee6;padding:4px 10px}th{background:#f6f8fa}img{max-width:100%}a{color:#2563eb}";

@@ -1,5 +1,5 @@
 import { useState, type ComponentType, type KeyboardEvent } from 'react';
-import { IconArrowBackUp, IconArrowForwardUp, IconBold, IconCode, IconFileDownload, IconFolder, IconHeading, IconItalic, IconLink, IconList, IconListCheck, IconListNumbers, IconMenu2, IconPhoto, IconQuote, IconStrikethrough, IconTable } from '@tabler/icons-react';
+import { IconArrowBackUp, IconArrowForwardUp, IconBold, IconCode, IconFolder, IconHeading, IconItalic, IconLink, IconList, IconListCheck, IconListNumbers, IconMenu2, IconPhoto, IconQuote, IconStrikethrough, IconTable } from '@tabler/icons-react';
 import type { FormatKind } from '../format';
 import { SHORTCUTS } from './Editor';
 import { IconButton } from './ui';
@@ -24,7 +24,6 @@ export function NavBar(props: {
   onRedo: () => void;
   onFormat: (k: FormatKind) => void;
   onRename: (name: string) => void;
-  onExport: () => void;
 }) {
   // Roving tabindex: one Tab stop for the toolbar, arrows move inside it
   const [active, setActive] = useState(0);
@@ -41,15 +40,15 @@ export function NavBar(props: {
   const tab = () => { const i = idx++; return { tabIndex: i === active ? 0 : -1, 'data-idx': i }; };
 
   return (
-    <header className="navbar">
+    <header className="flex h-10 flex-none items-center gap-1 border-b border-line bg-panel px-2 print:hidden">
       <IconButton variant="chrome" icon={IconFolder} label="Arquivos" pressed={props.explorerOpen} onClick={props.onExplorer} />
-      <div className="toolbar" role="toolbar" aria-label="Formatação" onKeyDown={onKey}>
-        <div className="grp">
+      <div className="ml-2 flex min-w-0 gap-3 overflow-x-auto [scrollbar-width:none]" role="toolbar" aria-label="Formatação" onKeyDown={onKey}>
+        <div className="flex flex-none gap-1">
           <TB {...tab()} icon={IconArrowBackUp} label="Desfazer" shortcut="Ctrl+Z" disabled={!props.canUndo} onClick={props.onUndo} />
           <TB {...tab()} icon={IconArrowForwardUp} label="Refazer" shortcut="Ctrl+Y" disabled={!props.canRedo} onClick={props.onRedo} />
         </div>
         {GROUPS.map((g, gi) => (
-          <div className="grp" key={gi}>
+          <div className="flex flex-none gap-1" key={gi}>
             {g.map(([kind, label, icon]) => (
               <TB {...tab()} key={kind} icon={icon} label={label} shortcut={SHORTCUTS[kind]} onClick={() => props.onFormat(kind)} />
             ))}
@@ -57,8 +56,7 @@ export function NavBar(props: {
         ))}
       </div>
       <EditableTitle title={props.title} onRename={props.onRename} />
-      {props.dirty && <span className="dirty-dot" role="img" aria-label="Alterações não salvas" title="Alterações não salvas" />}
-      <IconButton variant="chrome" icon={IconFileDownload} label="Exportar" onClick={props.onExport} />
+      {props.dirty && <span className="size-2 flex-none rounded-full bg-warning" role="img" aria-label="Alterações não salvas" title="Alterações não salvas" />}
       <IconButton variant="chrome" icon={IconMenu2} label="Menu" pressed={props.menuOpen} tipSide="left" onClick={props.onMenu} />
     </header>
   );
@@ -90,7 +88,7 @@ function EditableTitle({ title, onRename }: { title: string; onRename: (name: st
   const [editing, setEditing] = useState(false);
   if (!editing) {
     return (
-      <button type="button" className="title-btn" aria-label={`Renomear arquivo: ${title}`} title={title} onClick={() => setEditing(true)}>
+      <button type="button" className="title-btn ml-auto min-w-[6em] max-w-[40%] flex-initial cursor-text truncate rounded-md px-2 py-1 text-sm font-semibold text-fg decoration-dotted hover:underline in-[.is-narrow]:max-w-[30%]" aria-label={`Renomear arquivo: ${title}`} title={title} onClick={() => setEditing(true)}>
         {title}
       </button>
     );
@@ -106,7 +104,7 @@ function EditableTitle({ title, onRename }: { title: string; onRename: (name: st
   };
   return (
     <input
-      className="input chrome title-input"
+      className="input ml-auto w-[min(320px,40%)]"
       aria-label="Nome do arquivo"
       defaultValue={title}
       autoFocus

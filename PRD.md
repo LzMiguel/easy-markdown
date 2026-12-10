@@ -57,7 +57,7 @@ Uma etapa por vez: o agente implementa, o usuário testa, avalia e faz o commit,
 2. **KaTeX e Mermaid** no preview; Mermaid renderizado também na exportação (hoje sai como código).
 3. **Preview completo:** footnotes e realce de sintaxe nos blocos de código.
 4. **Estado em Zustand:** `workspaceStore`, `editorStore` e `uiStore`, tirando o estado de `App.tsx`.
-5. **Tailwind CSS v4 e tokens do `Design-System.md`** (`--bg-primary`, `--text-primary`...) no lugar dos atuais `--c-*`, junto com as pendências visuais da auditoria (`Design-System.md` §6).
+5. **Tailwind CSS v4 e tokens do `Design-System.md`** (`--bg-primary`, `--text-primary`...) no lugar dos atuais `--c-*`, junto com as pendências visuais da auditoria (`Design-System.md` §6). _Implementada antes das etapas 2–4, aguardando validação._
 6. **Estrutura de pastas** do `CLAUDE.md` (`components/layout`, `components/editor`, `components/preview`, `store/`).
 7. **Outline na barra lateral esquerda** (hoje fica no menu) e o atalho `Ctrl+Shift+P`.
 8. **Instalador:** ícones próprios, build NSIS/MSI com os sidecars empacotados verificado, e assinatura de código.

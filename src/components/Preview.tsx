@@ -48,5 +48,5 @@ export function Preview({ blocks }: { blocks: Block[] }) {
   useLayoutEffect(() => {
     if (host.current) shown.current = patchBlocks(host.current, shown.current, blocks);
   }, [blocks]);
-  return <div className="md" ref={host} />;
+  return <div className="md mx-auto max-w-[90%] px-6 pt-4 pb-12 font-sans text-[15px]/[1.7] wrap-anywhere print:max-w-none print:p-0" ref={host} />;
 }

@@ -12,9 +12,9 @@ function Row({ icon: Icon, title, sub, kbd, disabled, onClick }: {
   title: string; sub?: string; kbd?: string; disabled?: boolean; onClick: () => void;
 }) {
   return (
-    <button type="button" className="mr" disabled={disabled} onClick={onClick}>
+    <button type="button" className="flex min-h-12 w-full cursor-pointer items-start gap-3 px-4 py-2 text-left text-fg hover:bg-panel-strong [&_svg]:mt-px [&_svg]:flex-none [&_svg]:text-icon" disabled={disabled} onClick={onClick}>
       <Icon size={18} aria-hidden />
-      <span><b>{title}</b>{sub && <small>{sub}</small>}</span>
+      <span><b className="block text-sm font-semibold">{title}</b>{sub && <small className="block text-xs font-normal text-muted">{sub}</small>}</span>
       {kbd && <kbd>{kbd}</kbd>}
     </button>
   );
@@ -52,12 +52,12 @@ export function Menu(props: {
   const busy = props.exporting !== null;
 
   return (
-    <aside className="slide menu" aria-label="Menu">
+    <aside className="slide menu w-70 border-l border-line" aria-label="Menu">
       <div className="slide-hd">
-        <span className="slide-title">{titles[props.view]}</span>
-        <IconButton variant="panel" icon={IconX} label="Fechar menu" className="close" tipSide="left" onClick={props.onClose} />
+        <span className="ml-2 text-sm font-semibold tracking-wider uppercase">{titles[props.view]}</span>
+        <IconButton variant="panel" icon={IconX} label="Fechar menu" className="ml-auto" tipSide="left" onClick={props.onClose} />
       </div>
-      <div className="slide-body" ref={body}>
+      <div className="flex-1 overflow-auto pb-4" ref={body}>
         {props.view === 'main' && (
           <>
             <Row icon={IconFilePlus} title="Novo arquivo" kbd="Ctrl+N" onClick={props.onNew} />
@@ -65,11 +65,11 @@ export function Menu(props: {
             <Row icon={IconFolderOpen} title="Abrir pasta…" onClick={props.onOpenFolder} />
             <Row icon={IconDeviceFloppy} title="Salvar" kbd="Ctrl+S" disabled={!props.hasDoc} onClick={props.onSave} />
             <Row icon={IconFileExport} title="Salvar como…" disabled={!props.hasDoc} onClick={props.onSaveAs} />
-            <div className="div" />
+            <div className="mx-4 my-2 h-px bg-line" />
             <Row icon={IconFileDownload} title="Exportar" sub="HTML, PDF ou Word, offline." disabled={!props.hasDoc} onClick={() => props.setView('export')} />
             <Row icon={IconListTree} title="Sumário" sub="Ir para um título." disabled={!props.hasDoc} onClick={() => props.setView('toc')} />
             <Row icon={IconPrinter} title="Imprimir" disabled={!props.hasDoc} onClick={props.onPrint} />
-            <div className="div" />
+            <div className="mx-4 my-2 h-px bg-line" />
             <Row icon={THEME_ICON[props.theme]} title={`Tema: ${THEME_NAME[props.theme]}`} sub="Clique para trocar." onClick={() => props.onTheme(THEME_NEXT[props.theme])} />
             <Row icon={IconClock} title={`Salvamento automático: ${props.autosave ? 'Ligado' : 'Desligado'}`} sub={props.autosave ? 'Salva um segundo depois que você para de digitar.' : 'Salve com Ctrl+S.'} onClick={() => props.onAutosave(!props.autosave)} />
           </>
@@ -92,8 +92,8 @@ export function Menu(props: {
                 <button
                   type="button"
                   key={h.line}
-                  className="toc-item"
-                  style={{ paddingLeft: `calc(var(--space-4) + ${h.level - 1} * var(--space-3))` }}
+                  className="block w-full cursor-pointer truncate px-4 py-2 text-left text-fg hover:bg-panel-strong"
+                  style={{ paddingLeft: 16 + (h.level - 1) * 12 }}
                   onClick={() => props.onHeading(h.line)}
                 >
                   {h.text || '(título vazio)'}

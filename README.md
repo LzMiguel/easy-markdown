@@ -9,18 +9,18 @@ Editor de Markdown desktop para Windows, offline e rápido, com preview e export
 ![CodeMirror 6](https://img.shields.io/badge/CodeMirror-6-D30707)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)
 
-Editores de Markdown na web guardam os arquivos no cache do navegador. Editores em Electron pesam centenas de MB de RAM. O Easy Markdown edita os `.md` direto nas suas pastas do Windows, num app nativo leve (Tauri + WebView2), e funciona 100% offline, inclusive a exportação.
+O Easy Markdown edita os `.md` direto nas suas pastas do Windows, num app nativo leve (Tauri + WebView2), e funciona 100% offline, inclusive a exportação.
 
 ## Funcionalidades
 
 - **Editor e preview lado a lado**, com rolagem sincronizada por linha do código-fonte.
 - **Markdown do GitHub (GFM):** tabelas, listas de tarefas, tachado, links automáticos e imagens locais no preview.
-- **Pasta padrão:** `%USERPROFILE%\Easy Markdown` abre ao iniciar; na primeira vez é criada com as notas `Bem-vindo.md` (exemplos) e `Como usar.md` (guia).
+- **Pasta padrão:** `<seu_usuario>\Easy Markdown` abre ao iniciar; na primeira vez é criada com as notas `Bem-vindo.md` (exemplos) e `Como usar.md` (guia).
 - **Pastas de verdade:** abre uma pasta, mostra a árvore de notas, cria, renomeia e exclui. A exclusão vai para a Lixeira do Windows.
 - **Salvamento automático seguro:** grava um segundo depois que você para de digitar. Se outro programa mudar o arquivo, o app recarrega ou pergunta qual versão manter.
 - **Exportação offline:** HTML autocontido (estilos e imagens embutidos), Word (`.docx`) e PDF, com Pandoc e Typst empacotados no instalador.
 - **Barra de formatação e atalhos** para negrito, títulos, listas, tabelas, links, código e mais.
-- **Modos de leitura e foco**, sumário de títulos, impressão só do documento.
+- **Modos Editor, Dividido e Pré-visualização**, sumário de títulos, impressão só do documento.
 - **Temas claro, escuro e do sistema**, com JetBrains Mono na interface e no editor.
 - **Recentes e arrastar e soltar:** arquivos e pastas soltos na janela abrem direto.
 - **Acessível pelo teclado:** árvore navegável com setas, F2 e Delete; barra de ferramentas com uma parada de Tab.
@@ -29,15 +29,15 @@ Editores de Markdown na web guardam os arquivos no cache do navegador. Editores 
 
 Algumas escolhas que fazem diferença no uso real:
 
-| Problema                                                            | Solução                                                                                                                                                                                                        |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Queda de energia no meio de um save corrompe a nota                 | **Escrita atômica:** grava num arquivo temporário na mesma pasta, faz `fsync` e renomeia por cima. Fica o arquivo antigo ou o novo, nunca metade.                                                              |
+| Problema                                                            | Solução                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Queda de energia no meio de um save corrompe a nota                 | **Escrita atômica:** grava num arquivo temporário na mesma pasta, faz `fsync` e renomeia por cima. Fica o arquivo antigo ou o novo, nunca metade.                                                                                   |
 | Um script injetado no preview poderia ler qualquer arquivo do disco | **Escopo de caminhos no Rust:** cada comando confere o caminho contra as pastas que o usuário abriu por um diálogo nativo, recentes ou arrastar, mais a pasta padrão. O webview não recebe permissão de `fs`, `shell` nem `dialog`. |
-| HTML do usuário no preview (XSS)                                    | Todo HTML renderizado passa pelo **rehype-sanitize**, com uma **CSP** restrita no Tauri.                                                                                                                             |
-| Digitar em documentos enormes trava o preview                       | **Renderização por blocos:** cada bloco é sanitizado uma vez e guardado em cache; só os blocos alterados são trocados no DOM.                                                                                  |
-| O save sobrescreve uma edição feita em outro programa               | **Detecção de conflito:** o app compara a data de modificação antes de gravar e reage aos eventos de um file watcher.                                                                                          |
-| Arquivo antigo em Latin-1 perde os acentos ao salvar                | Arquivos que não são UTF-8 abrem com aviso e **nunca são salvos automaticamente**, só com Ctrl+S. CRLF e BOM são preservados.                                                                                  |
-| Excluir por engano                                                  | Envio para a **Lixeira do Windows** (crate `trash`), nunca exclusão direta.                                                                                                                                    |
+| HTML do usuário no preview (XSS)                                    | Todo HTML renderizado passa pelo **rehype-sanitize**, com uma **CSP** restrita no Tauri.                                                                                                                                            |
+| Digitar em documentos enormes trava o preview                       | **Renderização por blocos:** cada bloco é sanitizado uma vez e guardado em cache; só os blocos alterados são trocados no DOM.                                                                                                       |
+| O save sobrescreve uma edição feita em outro programa               | **Detecção de conflito:** o app compara a data de modificação antes de gravar e reage aos eventos de um file watcher.                                                                                                               |
+| Arquivo antigo em Latin-1 perde os acentos ao salvar                | Arquivos que não são UTF-8 abrem com aviso e **nunca são salvos automaticamente**, só com Ctrl+S. CRLF e BOM são preservados.                                                                                                       |
+| Excluir por engano                                                  | Envio para a **Lixeira do Windows** (crate `trash`), nunca exclusão direta.                                                                                                                                                         |
 
 ## Stack
 
@@ -49,7 +49,7 @@ Algumas escolhas que fazem diferença no uso real:
 | Preview    | unified (remark + rehype) + rehype-sanitize                     |
 | Exportação | Pandoc e Typst como sidecars                                    |
 | Rust       | `notify` (watcher), `trash`, `dunce`, `tokio`, `serde`          |
-| Visual     | CSS variables com `light-dark()`, ícones Tabler, JetBrains Mono |
+| Visual     | Tailwind CSS v4 com `light-dark()`, ícones Tabler, JetBrains Mono |
 | Testes     | Vitest + Testing Library (jsdom), `cargo test`                  |
 | Lint       | oxlint (`.oxlintrc.json`), `cargo clippy` e `cargo fmt`         |
 
@@ -121,7 +121,7 @@ Outras versões podem funcionar, mas estas são as testadas. O `cargo test` roda
 | `Ctrl+Shift+H`, `U`, `O`, `C`, `Q` | Título, lista, lista numerada, tarefa, citação |
 | `Ctrl+Shift+K`, `T`, `L`, `G`      | Código, tabela, link, imagem                   |
 | `F2` / `Delete` (na árvore)        | Renomear / mover para a Lixeira                |
-| `Esc`                              | Fechar menu ou sair do modo foco               |
+| `Esc`                              | Fechar menu                                    |
 
 ## Testes
 
@@ -151,7 +151,7 @@ src-tauri/welcome/    notas de boas-vindas copiadas para a pasta padrão no prim
 ## Roadmap
 
 - [x] **Fase 1:** editor, preview, sistema de arquivos nativo, exportação, temas claro e escuro
-- [ ] **Fase 1.5 (atual):** KaTeX e Mermaid no preview, notas de rodapé e realce de código, Tailwind v4, sumário na barra lateral, instalador assinado
+- [ ] **Fase 1.5 (atual):** KaTeX e Mermaid no preview, notas de rodapé e realce de código, sumário na barra lateral, instalador assinado
 - [ ] **Fase 2:** sincronização com Google Drive
 - [ ] **Fase 3:** temas personalizados pelo usuário
 

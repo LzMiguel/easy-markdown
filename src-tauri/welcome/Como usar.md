@@ -48,8 +48,8 @@ Coloque a imagem na mesma pasta da nota (ou numa subpasta) e use um caminho rela
 
 A barra de botões à direita controla a exibição:
 
-- **Pré-visualização** e **Rolagem sincronizada** (a pré-visualização acompanha o editor).
-- **Modo leitura** mostra só a pré-visualização; **Modo foco** deixa só o editor (`Esc` sai).
+- **Editor**, **Dividido** ou **Pré-visualização**.
+- **Rolagem sincronizada** (a pré-visualização acompanha o editor).
 - **Barra superior** e **Barra de status** aparecem ou somem.
 - O menu → _Sumário_ lista os títulos do arquivo para pular direto até eles.
 - O tema (escuro, claro ou do sistema) troca no menu.

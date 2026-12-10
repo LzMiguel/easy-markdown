@@ -17,7 +17,8 @@ describe('F06 export the current file', () => {
     await openNotes();
     await openFile('Welcome.md');
     fake.queueDialog('C:\\out\\Welcome.html');
-    fireEvent.click(button('Exportar'));
+    fireEvent.click(button('Menu'));
+    fireEvent.click(button(/^Exportar/));
     fireEvent.click(button(/^Página HTML/));
     expect(await status()).toContain('Exportado para C:\\out\\Welcome.html');
     const [e] = fake.state.exports;
@@ -28,7 +29,8 @@ describe('F06 export the current file', () => {
   it('F06-E1 cancelling the save dialog does nothing', async () => {
     await openNotes();
     await openFile('Welcome.md');
-    fireEvent.click(button('Exportar'));
+    fireEvent.click(button('Menu'));
+    fireEvent.click(button(/^Exportar/));
     fireEvent.click(button(/^PDF/));
     await waitFor(() => expect(button(/^PDF/).hasAttribute('disabled')).toBe(false));
     expect(fake.state.exports).toEqual([]);
@@ -47,23 +49,22 @@ describe('F06 export the current file', () => {
 });
 
 describe('F09 change the layout', () => {
-  it('F09-H1 reader mode hides the editor; the toggle stays reachable', async () => {
+  it('F09-H1 preview mode hides the editor; the control stays reachable', async () => {
     await openNotes();
     await openFile('Welcome.md');
-    fireEvent.click(button('Modo leitura'));
-    expect(appClass('is-reader')).toBe(true); // app.css hides the editor pane
+    fireEvent.click(button('Pré-visualização'));
+    expect(appClass('is-reader')).toBe(true);
     expect(within(preview()).getByRole('heading', { name: 'Welcome' })).toBeTruthy();
-    fireEvent.click(button('Modo leitura'));
+    fireEvent.click(button('Dividido'));
     expect(appClass('is-reader')).toBe(false);
   });
 
-  it('F09-E1 focus mode, Esc leaves', async () => {
+  it('F09-E1 the menu opens with the top bar hidden', async () => {
     await openNotes();
     await openFile('Welcome.md');
-    fireEvent.click(button('Modo foco'));
-    expect(screen.queryByRole('tree')).toBeNull();
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(button('Modo foco')).toBeTruthy();
+    fireEvent.click(button('Barra superior'));
+    fireEvent.click(button('Menu'));
+    expect(screen.getByRole('complementary', { name: 'Menu' })).toBeTruthy();
   });
 
   it('F09-E2 the layout is remembered after a restart', async () => {
@@ -83,7 +84,7 @@ describe('F09 change the layout', () => {
     await waitFor(() => expect(screen.queryByRole('tree')).toBeNull()); // the panel closes as the file opens
     expect(editor()).toBeTruthy();
     expect(appClass('no-preview')).toBe(true);
-    expect(button('Pré-visualização').hasAttribute('disabled')).toBe(true);
+    expect(button('Dividido').hasAttribute('disabled')).toBe(true);
   });
 });
 

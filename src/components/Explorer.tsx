@@ -90,13 +90,13 @@ export function Explorer(props: {
   };
 
   return (
-    <aside className="slide explorer" aria-label="Arquivos">
+    <aside className="slide explorer w-60 border-r border-line" aria-label="Arquivos">
       <div className="slide-hd">
         <IconButton variant="panel" icon={IconFilePlus} label="Novo arquivo" disabled={!props.root} onClick={() => props.onCreate('file')} />
         <IconButton variant="panel" icon={IconFolderPlus} label="Nova pasta" disabled={!props.root} onClick={() => props.onCreate('folder')} />
         <IconButton variant="panel" icon={IconTrash} label="Mover para a Lixeira" disabled={!props.root || !target} onClick={() => target && props.onTrash(target)} />
         <IconButton variant="panel" icon={IconPencil} label="Renomear" disabled={!props.root || !target} onClick={() => target && props.onRenameStart(target)} />
-        <IconButton variant="panel" icon={IconX} label="Fechar arquivos" className="close" onClick={props.onClose} />
+        <IconButton variant="panel" icon={IconX} label="Fechar arquivos" className="ml-auto" onClick={props.onClose} />
       </div>
       {!props.root ? (
         <div className="empty-note">
@@ -105,12 +105,12 @@ export function Explorer(props: {
         </div>
       ) : (
         <>
-          <div className="ws-name" title={props.root}>{basename(props.root) || props.root}</div>
+          <div className="truncate px-4 py-2 text-sm font-semibold" title={props.root}>{basename(props.root) || props.root}</div>
           {rows.length === 0 && <p className="empty-note">Esta pasta ainda não tem arquivos Markdown.</p>}
-          <ul role="tree" aria-label="Arquivos" className="tree" onKeyDown={onKey}>
+          <ul role="tree" aria-label="Arquivos" className="m-0 flex-1 list-none overflow-auto px-0 py-1" onKeyDown={onKey}>
             {rows.map(({ node: n, level, empty }) => {
-              const pad = { paddingLeft: `calc(var(--space-2) + ${level - 1} * var(--space-4))` };
-              if (empty) return <li key={n.path} className="ti empty" role="none" style={pad}>Vazia</li>;
+              const pad = { paddingLeft: 8 + (level - 1) * 16 };
+              if (empty) return <li key={n.path} className="flex h-8 items-center pr-2 whitespace-nowrap text-muted italic" role="none" style={pad}>Vazia</li>;
               const open = props.expanded.has(n.path);
               const Chevron = open ? IconChevronDown : IconChevronRight;
               const Icon = n.isDir ? (open ? IconFolderOpen : IconFolder) : IconMarkdown;
@@ -125,17 +125,17 @@ export function Explorer(props: {
                   aria-expanded={n.isDir ? open : undefined}
                   aria-current={isCurrent ? 'page' : undefined}
                   tabIndex={n.path === tabPath ? 0 : -1}
-                  className={`ti${isCurrent ? ' open' : ''}`}
+                  className={`flex h-8 cursor-pointer items-center gap-2 pr-2 whitespace-nowrap -outline-offset-2 hover:bg-panel-strong aria-selected:bg-selected [&_svg]:flex-none [&_svg]:text-icon ${isCurrent ? 'font-semibold' : ''}`}
                   style={pad}
                   onClick={() => { setFocusPath(n.path); if (props.renamingPath !== n.path) activate(n); }}
                   onFocus={() => setFocusPath(n.path)}
                 >
-                  {n.isDir ? <Chevron size={16} aria-hidden /> : <span className="chev-gap" />}
+                  {n.isDir ? <Chevron size={16} aria-hidden /> : <span className="w-4 flex-none" />}
                   <Icon size={16} aria-hidden />
                   {props.renamingPath === n.path ? (
                     <RenameInput name={n.name} isFile={!n.isDir} onDone={(name) => { if (name !== null) props.onRename(n.path, name); props.onRenameStart(null); }} />
                   ) : (
-                    <span className="ti-name" title={n.path}>{n.name}</span>
+                    <span className="min-w-0 truncate" title={n.path}>{n.name}</span>
                   )}
                 </li>
               );
@@ -152,7 +152,7 @@ function RenameInput({ name, isFile, onDone }: { name: string; isFile: boolean; 
   const finish = (v: string | null) => { if (!done.current) { done.current = true; onDone(v); } };
   return (
     <input
-      className="input"
+      className="input h-6 min-w-0 flex-1"
       aria-label="Novo nome"
       defaultValue={name}
       autoFocus

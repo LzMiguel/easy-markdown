@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { undo, redo } from '@codemirror/commands';
-import { IconArrowsDownUp, IconArrowsMinimize, IconEye, IconFocus2, IconLayoutBottombar, IconLayoutColumns, IconLayoutNavbar } from '@tabler/icons-react';
+import { IconArrowsDownUp, IconEye, IconLayoutBottombar, IconLayoutColumns, IconLayoutNavbar, IconMenu2, IconPencil } from '@tabler/icons-react';
 import { headings, renderBlocks, stats, type Block } from './markdown';
 import { cleanAnchors, interpolate, type Anchor } from './scrollSync';
 import type { FormatKind } from './format';
@@ -17,17 +17,23 @@ import { Preview, previewAnchors } from './components/Preview';
 import { StartScreen } from './components/StartScreen';
 import { ConfirmDialog, IconButton, Toast, type ConfirmState, type ToastState } from './components/ui';
 
+type View = 'editor' | 'split' | 'preview';
 type Layout = {
-  explorer: boolean; preview: boolean; scrollSync: boolean; statusBar: boolean;
-  navbar: boolean; focus: boolean; reader: boolean; theme: Theme; autosave: boolean;
+  explorer: boolean; view: View; scrollSync: boolean; statusBar: boolean;
+  navbar: boolean; theme: Theme; autosave: boolean;
 };
 const DEFAULT_LAYOUT: Layout = {
-  explorer: true, preview: true, scrollSync: true, statusBar: true, navbar: true, focus: false, reader: false,
+  explorer: true, view: 'split', scrollSync: true, statusBar: true, navbar: true,
   theme: 'dark', // Design-System.md: dark is the default
   autosave: true,
 };
 const loadLayout = (): Layout => {
-  try { return { ...DEFAULT_LAYOUT, ...JSON.parse(localStorage.getItem('em.layout') ?? '{}') }; } catch { return DEFAULT_LAYOUT; }
+  try {
+    const saved: Partial<Layout> & { reader?: boolean; preview?: boolean } = JSON.parse(localStorage.getItem('em.layout') ?? '{}');
+    // layouts saved before the segmented control had `reader` and `preview` flags
+    const view: View = saved.view ?? (saved.reader ? 'preview' : saved.preview === false ? 'editor' : 'split');
+    return { ...DEFAULT_LAYOUT, ...saved, view };
+  } catch { return DEFAULT_LAYOUT; }
 };
 
 /**
@@ -40,6 +46,8 @@ type Workspace = { root: string; tree: FileNode[] };
 const NARROW = '(max-width: 760px)';
 const AUTOSAVE_MS = 1000;
 const RENDER_MS = 150;
+
+const VIEWS = [['editor', 'Editor', IconPencil], ['split', 'Dividido', IconLayoutColumns], ['preview', 'Pré-visualização', IconEye]] as const;
 
 /** Relative images in the preview resolve against the open file's folder. */
 const baseDir = (path: string | null) => (path ? dirname(path) : null);
@@ -81,6 +89,7 @@ export default function App() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<ConfirmState>(null);
   const [toast, setToast] = useState<ToastState>(null);
+  const [loading, setLoading] = useState(0); // opens in flight
 
   // Refs mirror state for async flows and event listeners that outlive a render.
   const docRef = useRef<Doc | null>(null);
@@ -240,22 +249,24 @@ export default function App() {
   const openFile = async (path: string) => {
     if (docRef.current?.path && samePath(docRef.current.path, path)) return;
     if (!(await ensureSaved())) return;
+    setLoading((n) => n + 1);
     try {
       const f = await fsApi.readFile(path);
       loadFile(f);
       setSelected(f.path);
       if (window.matchMedia(NARROW).matches) setLayout((l) => ({ ...l, explorer: false }));
-    } catch (e) { fail(e); }
+    } catch (e) { fail(e); } finally { setLoading((n) => n - 1); }
   };
 
   const openWorkspace = async (root: string) => {
+    setLoading((n) => n + 1);
     try {
       setWorkspace({ root, tree: await fsApi.readTree(root) });
       setExpanded(new Set());
       setSelected(null);
       setLayout((l) => ({ ...l, explorer: true }));
       void refreshRecents();
-    } catch (e) { fail(e); }
+    } catch (e) { fail(e); } finally { setLoading((n) => n - 1); }
   };
 
   const openOpened = (o: fsApi.Opened) => (o.isDir ? openWorkspace(o.path) : openFile(o.path));
@@ -344,9 +355,12 @@ export default function App() {
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
-  const toggle = (k: 'explorer' | 'preview' | 'scrollSync' | 'statusBar' | 'navbar' | 'focus' | 'reader') =>
+  const toggle = (k: 'explorer' | 'scrollSync' | 'statusBar' | 'navbar') =>
     setLayout((l) => ({ ...l, [k]: !l[k] }));
-  const showPreview = layout.reader || (layout.preview && !narrow && !layout.focus);
+  // no room for two panes on a narrow window
+  const view: View = narrow && layout.view === 'split' ? 'editor' : layout.view;
+  const reader = view === 'preview';
+  const showPreview = view !== 'editor';
 
   // ---------- render (debounced) ----------
   const docPath = doc?.path ?? null;
@@ -376,7 +390,7 @@ export default function App() {
   const syncFromEditor = useCallback(() => {
     const view = viewRef.current;
     const pv = previewRef.current;
-    if (!view || !pv || !layout.scrollSync || !showPreview || layout.reader || !take('editor')) return;
+    if (!view || !pv || !layout.scrollSync || !showPreview || reader || !take('editor')) return;
     const sd = view.scrollDOM;
     let top: number;
     if (sd.scrollTop + sd.clientHeight >= sd.scrollHeight - 2) top = pv.scrollHeight;
@@ -387,12 +401,12 @@ export default function App() {
       top = interpolate(anchors(), line, 'line');
     }
     pv.scrollTop = top;
-  }, [layout.scrollSync, layout.reader, showPreview]);
+  }, [layout.scrollSync, reader, showPreview]);
 
   const syncFromPreview = () => {
     const view = viewRef.current;
     const pv = previewRef.current;
-    if (!view || !pv || !layout.scrollSync || layout.reader || !take('preview')) return;
+    if (!view || !pv || !layout.scrollSync || reader || !take('preview')) return;
     const sd = view.scrollDOM;
     if (pv.scrollTop + pv.clientHeight >= pv.scrollHeight - 2) { sd.scrollTop = sd.scrollHeight; return; }
     const line = interpolate(anchors(), pv.scrollTop, 'top');
@@ -509,7 +523,7 @@ export default function App() {
   };
   const goToLine = (line: number) => {
     setMenu(null);
-    if (layout.reader) {
+    if (reader) {
       previewRef.current?.querySelector<HTMLElement>(`[data-line="${line}"]`)?.scrollIntoView({ block: 'start' });
       return;
     }
@@ -542,7 +556,6 @@ export default function App() {
       if (asking || e.key !== 'Escape') return;
       if (menu) { setMenu(null); document.querySelector<HTMLElement>('[aria-label="Menu"].ib')?.focus(); }
       else if (layout.explorer && narrow) toggle('explorer');
-      else if (layout.focus) toggle('focus');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -550,7 +563,7 @@ export default function App() {
 
   if (!isTauri()) {
     return (
-      <main className="fatal">
+      <main className="mx-auto my-12 max-w-[560px] px-4">
         <h1>O Easy Markdown roda como app desktop</h1>
         <p>Inicie com <code>npm run tauri dev</code> ou instale a versão para Windows.</p>
       </main>
@@ -560,10 +573,10 @@ export default function App() {
   const readMin = Math.max(1, Math.round(st.words / 200));
   const saveLabel = !doc ? '' : saveState === 'saving' ? 'Salvando…' : saveState === 'error' ? 'Falha ao salvar' : dirty ? 'Não salvo' : doc.path ? 'Salvo' : 'Arquivo novo';
   const overlay = narrow && ((layout.explorer && !!(doc || workspace)) || menu !== null);
+  const columns = { editor: 'grid-cols-[1fr_32px_0]', split: 'grid-cols-[1fr_32px_1fr]', preview: 'grid-cols-[0_32px_1fr]' }[view];
   const cls = [
-    'app',
-    layout.focus && 'is-focus',
-    layout.reader && 'is-reader',
+    'app relative flex h-full print:block print:h-auto',
+    reader && 'is-reader',
     !showPreview && 'no-preview',
     !layout.navbar && 'no-navbar',
     narrow && 'is-narrow',
@@ -571,7 +584,8 @@ export default function App() {
 
   return (
     <div className={cls}>
-      {(doc || workspace) && layout.explorer && !layout.focus && (
+      {loading > 0 && <div role="progressbar" aria-label="Abrindo" className="absolute inset-x-0 top-0 z-40 h-1 animate-pulse bg-accent print:hidden" />}
+      {(doc || workspace) && layout.explorer && (
         <Explorer
           root={workspace?.root ?? null}
           tree={workspace?.tree ?? []}
@@ -591,7 +605,7 @@ export default function App() {
         />
       )}
 
-      <main className="main">
+      <main className="relative flex min-w-0 flex-1 flex-col print:block">
         {!doc && !workspace ? (
           <StartScreen
             recents={recents}
@@ -603,7 +617,7 @@ export default function App() {
         ) : (
           <>
             <h1 className="sr-only">{doc?.name ?? (workspace ? basename(workspace.root) : 'Easy Markdown')}</h1>
-            {layout.navbar && !layout.focus && (
+            {layout.navbar && (
               <NavBar
                 title={doc?.name ?? ''}
                 dirty={dirty}
@@ -617,61 +631,58 @@ export default function App() {
                 onRedo={() => { if (viewRef.current) { redo(viewRef.current); viewRef.current.focus(); } }}
                 onFormat={format}
                 onRename={renameTitle}
-                onExport={() => setMenu('export')}
               />
             )}
 
-            <div className="workspace">
-              <div className="pane-editor">
+            <div className={`grid min-h-0 flex-1 print:block ${columns}`}>
+              <div className={`relative col-start-1 min-h-0 min-w-0 bg-bg focus-within:shadow-[inset_2px_0_0_var(--accent-primary)] print:hidden ${reader ? 'hidden' : ''}`}>
                 <Editor fileId={doc ? String(loadKey) : null} initial={initial} events={events} viewRef={viewRef} />
                 {!doc && (
-                  <div className="no-doc">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-bg text-muted">
                     <p>Escolha um arquivo à esquerda ou comece um novo.</p>
                     <button type="button" className="btn primary" onClick={() => void newFile()}>Novo arquivo</button>
                   </div>
                 )}
               </div>
 
-              {!layout.focus && (
-                <div className="buttonbar" role="toolbar" aria-label="Exibição" aria-orientation="vertical">
-                  <div>
-                    <IconButton variant="bar" tipSide="left" icon={IconLayoutNavbar} label="Barra superior" pressed={layout.navbar} onClick={() => toggle('navbar')} />
-                    <IconButton variant="bar" tipSide="left" icon={IconLayoutColumns} label="Pré-visualização" pressed={layout.preview} disabled={narrow} onClick={() => toggle('preview')} />
-                    <IconButton variant="bar" tipSide="left" icon={IconEye} label="Modo leitura" pressed={layout.reader} onClick={() => toggle('reader')} />
-                  </div>
-                  <div>
-                    <IconButton variant="bar" tipSide="left" icon={IconFocus2} label="Modo foco" onClick={() => setLayout((l) => ({ ...l, focus: true, reader: false }))} />
-                    <IconButton variant="bar" tipSide="left" icon={IconArrowsDownUp} label="Rolagem sincronizada" pressed={layout.scrollSync} onClick={() => toggle('scrollSync')} />
-                    <IconButton variant="bar" tipSide="left" icon={IconLayoutBottombar} label="Barra de status" pressed={layout.statusBar} onClick={() => toggle('statusBar')} />
+              <div className="col-start-2 flex flex-col items-center justify-between border-x border-line bg-panel py-1 print:hidden" role="toolbar" aria-label="Exibição" aria-orientation="vertical">
+                <div className="grid gap-1">
+                  {/* the top bar holds the menu button; without it, the menu is reached from here */}
+                  {!layout.navbar && <IconButton variant="bar" tipSide="left" icon={IconMenu2} label="Menu" pressed={menu !== null} onClick={() => setMenu((m) => (m ? null : 'main'))} />}
+                  <div role="group" aria-label="Modo de visualização" className="grid gap-1 rounded-md bg-panel-strong py-1">
+                    {VIEWS.map(([v, label, icon]) => (
+                      <IconButton key={v} variant="bar" tipSide="left" icon={icon} label={label} pressed={view === v} disabled={narrow && v === 'split'} onClick={() => setLayout((l) => ({ ...l, view: v }))} />
+                    ))}
                   </div>
                 </div>
-              )}
+                <div className="grid gap-1">
+                  <IconButton variant="bar" tipSide="left" icon={IconLayoutNavbar} label="Barra superior" pressed={layout.navbar} onClick={() => toggle('navbar')} />
+                  <IconButton variant="bar" tipSide="left" icon={IconArrowsDownUp} label="Rolagem sincronizada" pressed={layout.scrollSync} onClick={() => toggle('scrollSync')} />
+                  <IconButton variant="bar" tipSide="left" icon={IconLayoutBottombar} label="Barra de status" pressed={layout.statusBar} onClick={() => toggle('statusBar')} />
+                </div>
+              </div>
 
-              <div className="pane-preview" ref={previewRef} onScroll={syncFromPreview} role="document" aria-label="Pré-visualização">
+              <div className={`relative col-start-3 min-w-0 overflow-auto print:block! print:overflow-visible print:bg-transparent ${showPreview ? '' : 'hidden'}`} ref={previewRef} onScroll={syncFromPreview} role="document" aria-label="Pré-visualização">
                 {text.trim() === ''
-                  ? <p className="empty-note center">Nada para visualizar ainda.</p>
+                  ? <p className="empty-note pt-12 text-center text-[15px]/[1.7]">Nada para visualizar ainda.</p>
                   : <Preview blocks={blocks} />}
               </div>
             </div>
 
-            {layout.focus && (
-              <IconButton variant="bar" className="exit-focus" tipSide="left" icon={IconArrowsMinimize} label="Sair do modo foco (Esc)" onClick={() => toggle('focus')} />
-            )}
-
-            {layout.statusBar && !layout.focus && (
-              <footer className="statusbar">
-                <div>
-                  {doc && <span className={`save-state${dirty || saveState === 'error' ? ' is-dirty' : ''}`}>{saveLabel}</span>}
+            {layout.statusBar && (
+              <footer className="flex h-6.5 flex-none items-center justify-between overflow-hidden border-t border-line bg-panel px-3 text-xs whitespace-nowrap text-muted tabular-nums print:hidden">
+                <div className="flex gap-3">
+                  {doc && <span className={`save-state ${dirty || saveState === 'error' ? 'font-bold' : ''}`}>{saveLabel}</span>}
                   <span>{st.words.toLocaleString('pt-BR')} palavras</span><span>{st.lines.toLocaleString('pt-BR')} linhas</span><span>Ln {cursor.line}, Col {cursor.col}</span>
                 </div>
-                <div><span>~{readMin} min de leitura</span><span>{st.chars.toLocaleString('pt-BR')} caracteres</span></div>
+                <div className="flex gap-3"><span>~{readMin} min de leitura</span><span>{st.chars.toLocaleString('pt-BR')} caracteres</span></div>
               </footer>
             )}
           </>
         )}
       </main>
 
-      {menu && !layout.focus && (
+      {menu && (
         <Menu
           view={menu}
           setView={setMenu}
@@ -694,7 +705,7 @@ export default function App() {
         />
       )}
 
-      {overlay && <div className="scrim" onClick={() => { setMenu(null); setLayout((l) => ({ ...l, explorer: false })); }} />}
+      {overlay && <div className="fixed inset-0 z-25 bg-black/30 print:hidden" onClick={() => { setMenu(null); setLayout((l) => ({ ...l, explorer: false })); }} />}
 
       <ConfirmDialog state={confirm} onClose={closeConfirm} />
       <Toast state={toast} onClose={closeToast} />

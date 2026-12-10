@@ -37,13 +37,13 @@ O **Easy Markdown** usa **Tauri v2**: duas camadas que se comunicam por IPC (com
 - **Editor:** CodeMirror 6 (`@codemirror/state`, `view`, `commands`, `language`, `lang-markdown`).
 - **Preview:** `unified` (`remark-parse` + `remark-gfm` → `remark-rehype` → `rehype-raw`), sanitizado com `rehype-sanitize` (schema do GitHub), bloco a bloco com cache por bloco.
 - **Estado:** `useState` + refs em `App.tsx`.
-- **Estilo:** CSS puro com variáveis em `src/tokens.css` (`--c-*`, cada cor em `light-dark()`), regras em `src/app.css`.
+- **Estilo:** Tailwind CSS v4 (sem Preflight). Utilitários nos componentes; `src/app.css` mapeia o tema e guarda só o que se repete ou não aceita classe (`.md`, tooltip). Cores em `src/tokens.css` (variáveis semânticas, cada uma em `light-dark()`).
 - **Ícones:** `@tabler/icons-react` (traço 1.75).
 - **Fonte:** JetBrains Mono empacotada (`@fontsource-variable/jetbrains-mono`) na interface e no editor; preview em fonte proporcional.
 - **Idioma da interface:** português do Brasil.
 - **Lint:** oxlint (`npm run lint`, regras em `.oxlintrc.json`). As regras de React Compiler (`react/refs`, `react/immutability`, `react/set-state-in-effect`) ficam desligadas: o projeto não usa o compilador e guarda o valor mais recente em refs de propósito.
 
-_Planejado (Fase 1.5):_ KaTeX, Mermaid e realce de código (etapas 2–3); Zustand (etapa 4); Tailwind CSS v4 com os tokens do `Design-System.md` (etapa 5).
+_Planejado (Fase 1.5):_ KaTeX, Mermaid e realce de código (etapas 2–3); Zustand (etapa 4).
 
 ### Backend (Rust / Tauri v2)
 
